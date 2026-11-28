@@ -3,6 +3,7 @@ package io.sc3.plethora.gameplay.neural;
 import dan200.computercraft.api.pocket.IPocketAccess;
 import dan200.computercraft.api.pocket.IPocketUpgrade;
 import dan200.computercraft.api.upgrades.UpgradeData;
+import dan200.computercraft.api.upgrades.UpgradeHandle;
 import net.minecraft.component.ComponentChanges;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
@@ -43,6 +44,11 @@ public class NeuralPocketAccess implements IPocketAccess {
     return entity.getPos();
   }
 
+  @Override
+  public boolean isActive() {
+    return neural.isOn();
+  }
+
   @Nullable
   @Override
   public Entity getEntity() {
@@ -69,6 +75,12 @@ public class NeuralPocketAccess implements IPocketAccess {
   @org.jetbrains.annotations.Nullable
   @Override
   public UpgradeData<IPocketUpgrade> getUpgrade() {
+    return null;
+  }
+
+  @Nullable
+  @Override
+  public UpgradeHandle<IPocketUpgrade> getUpgradeHandle() {
     return null;
   }
 

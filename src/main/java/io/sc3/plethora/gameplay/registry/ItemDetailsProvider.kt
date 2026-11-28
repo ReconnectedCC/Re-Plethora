@@ -15,7 +15,7 @@ object ItemDetailsProvider : DetailProvider<ItemStack> {
     "tags", "itemGroups", "enchantments", "unbreakable"
   )
 
-  override fun provideDetails(out: MutableMap<in String, Any?>, stack: ItemStack) {
+  override fun provideDetails(out: MutableMap<in String, Any>, stack: ItemStack) {
     // Supply Plethora's item meta to CC items
     try {
       for ((key, value) in ContextFactory.of(stack, Reference.id(stack)).baked.meta) {

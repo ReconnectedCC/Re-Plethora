@@ -9,7 +9,7 @@ plugins {
   val kotlinVersion: String by System.getProperties()
   kotlin("jvm").version(kotlinVersion)
 
-  id("fabric-loom") version "1.17.+"
+  id("fabric-loom") version "1.19.+"
   id("maven-publish")
   id("signing")
   id("com.modrinth.minotaur") version "2.+"
