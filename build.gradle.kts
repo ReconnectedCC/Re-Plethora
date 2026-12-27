@@ -9,46 +9,46 @@ plugins {
   val kotlinVersion: String by System.getProperties()
   kotlin("jvm").version(kotlinVersion)
 
-  id("fabric-loom") version "1.19.+"
+  id("fabric-loom") version "1.20.+"
   id("maven-publish")
   id("signing")
   id("com.modrinth.minotaur") version "2.+"
   id("net.darkhax.curseforgegradle") version "1.0.11"
 }
 
-val modVersion: String by project
-val mavenGroup: String by project
+val modVersion = project.property("modVersion") as String
+val mavenGroup = project.property("mavenGroup") as String
 
-val minecraftVersion: String by project
-val minecraftTargetVersion: String by project
-val yarnMappings: String by project
-val loaderVersion: String by project
-val fabricKotlinVersion: String by project
-val fabricVersion: String by project
+val minecraftVersion = project.property("minecraftVersion") as String
+val minecraftTargetVersion = project.property("minecraftTargetVersion") as String
+val yarnMappings = project.property("yarnMappings") as String
+val loaderVersion = project.property("loaderVersion") as String
+val fabricKotlinVersion = project.property("fabricKotlinVersion") as String
+val fabricVersion = project.property("fabricVersion") as String
 
-val ccVersion: String by project
-val ccMcVersion: String by project
-val ccTargetVersion: String by project
+val ccVersion = project.property("ccVersion") as String
+val ccMcVersion = project.property("ccMcVersion") as String
+val ccTargetVersion = project.property("ccTargetVersion") as String
 
-val configurateVersion: String by project
-val clothConfigVersion: String by project
-val clothApiVersion: String by project
-val modMenuVersion: String by project
+val configurateVersion = project.property("configurateVersion") as String
+val clothConfigVersion = project.property("clothConfigVersion") as String
+val clothApiVersion = project.property("clothApiVersion") as String
+val modMenuVersion = project.property("modMenuVersion") as String
 
-val trinketsVersion: String by project
-val cardinalComponentsVersion: String by project
+val trinketsVersion = project.property("trinketsVersion") as String
+val cardinalComponentsVersion = project.property("cardinalComponentsVersion") as String
 
-val scLibraryVersion: String by project
+val scLibraryVersion = project.property("scLibraryVersion") as String
 
 // ===========================
 // Third party mod integration
 // ===========================
-val scPeripheralsVersion: String by project
-val scGoodiesVersion: String by project
-val figuraVersion: String by project
-val common_protection_version: String by project
-val ledger_version: String by project
-val emi_version: String by project
+val scPeripheralsVersion = project.property("scPeripheralsVersion") as String
+val scGoodiesVersion = project.property("scGoodiesVersion") as String
+val figuraVersion = project.property("figuraVersion") as String
+val commonProtectionVersion = project.property("commonProtectionVersion") as String
+val ledgerVersion = project.property("ledgerVersion") as String
+val emiVersion = project.property("emiVersion") as String
 
 val archivesBaseName = "plethora"
 version = modVersion
@@ -156,15 +156,14 @@ repositories {
 
 dependencies {
   minecraft("com.mojang:minecraft:$minecraftVersion")
-  mappings("net.fabricmc", "yarn", yarnMappings, null, "v2")
+  mappings("net.fabricmc:yarn:$yarnMappings:v2")
   modImplementation("net.fabricmc:fabric-loader:$loaderVersion")
   modImplementation("net.fabricmc.fabric-api:fabric-api:$fabricVersion") {
     exclude("net.fabricmc.fabric-api", "fabric-gametest-api-v1")
   }
   modImplementation("net.fabricmc:fabric-language-kotlin:$fabricKotlinVersion")
 
-  modImplementation(include("io.sc3", "sc-library", scLibraryVersion))
-
+  modImplementation(include("io.sc3:sc-library:$scLibraryVersion")!!)
   // CC: Tweaked
   modCompileOnly("cc.tweaked:cc-tweaked-$ccMcVersion-fabric:$ccVersion") {
     exclude("net.fabricmc.fabric-api", "fabric-gametest-api-v1")
@@ -182,21 +181,21 @@ dependencies {
   // Fixes @Nonnull and @Nullable annotations
   compileOnly("com.google.code.findbugs:jsr305:3.0.2")
 
-  implementation(include("org.spongepowered", "configurate-core", configurateVersion))
-  implementation(include("org.spongepowered", "configurate-hocon", configurateVersion))
-  implementation(include("io.leangen.geantyref", "geantyref", "1.3.13"))
-  implementation(include("com.typesafe", "config", "1.4.2"))
+  implementation(include("org.spongepowered:configurate-core:$configurateVersion")!!)
+  implementation(include("org.spongepowered:configurate-hocon:$configurateVersion")!!)
+  implementation(include("io.leangen.geantyref:geantyref:1.3.13")!!)
+  implementation(include("com.typesafe:config:1.4.2")!!)
 
   modApi("maven.modrinth:cloth-config:$clothConfigVersion+fabric") {
     exclude("net.fabricmc.fabric-api")
   }
   include("maven.modrinth:cloth-config:$clothConfigVersion+fabric")
-  modImplementation(include("me.shedaniel.cloth.api", "cloth-utils-v1", clothApiVersion))
+  modImplementation(include("me.shedaniel.cloth.api:cloth-utils-v1:$clothApiVersion")!!)
 
-  modImplementation(include("com.terraformersmc", "modmenu", modMenuVersion))
+  modImplementation(include("com.terraformersmc:modmenu:$modMenuVersion")!!)
 
-  modImplementation(include("org.ladysnake.cardinal-components-api", "cardinal-components-base", cardinalComponentsVersion))
-  modImplementation(include("org.ladysnake.cardinal-components-api", "cardinal-components-entity", cardinalComponentsVersion))
+  modImplementation(include("org.ladysnake.cardinal-components-api:cardinal-components-base:$cardinalComponentsVersion")!!)
+  modImplementation(include("org.ladysnake.cardinal-components-api:cardinal-components-entity:$cardinalComponentsVersion")!!)
 
   // ===========================
   // Third party mod integration
@@ -210,15 +209,18 @@ dependencies {
     exclude("net.fabricmc.fabric-api")
   }
   // Common Protection API
-  modImplementation(include("eu.pb4","common-protection-api",common_protection_version))
+  modImplementation("eu.pb4:common-protection-api:$commonProtectionVersion")
+  include("eu.pb4:common-protection-api:$commonProtectionVersion")
   // Ledger
-  modCompileOnly(include("com.github.quiltservertools","Ledger",ledger_version))
+  modCompileOnly("com.github.quiltservertools:Ledger:$ledgerVersion")
 
   // Fabric
-  modCompileOnly("dev.emi:emi-fabric:${emi_version}:api")
-  modLocalRuntime("dev.emi:emi-fabric:${emi_version}")
+  modCompileOnly("dev.emi:emi-fabric:${emiVersion}:api")
+  modLocalRuntime("dev.emi:emi-fabric:${emiVersion}")
 }
-
+tasks.withType<JavaCompile>().configureEach {
+  options.compilerArgs.add("-Xlint:deprecation")
+}
 tasks {
   processResources {
     inputs.property("version", project.version)
@@ -261,17 +263,18 @@ tasks {
 
     runs {
       configureEach {
-        property("fabric.debug.disableModShuffle") // Make sure Plethora loads after CC.
+        jvmArguments.add("-Dfabric.debug.disableModShuffle")
+        jvmArguments.add("-Dfabric-tag-conventions-v2.missingTagTranslationWarning=VERBOSE")
       }
       create("datagen") {
         client()
-        name("Data Generation")
-        vmArgs(
+        displayName.set("Data Generation")
+        jvmArguments.addAll(
           "-Dfabric-api.datagen",
           "-Dfabric-api.datagen.output-dir=${file("src/generated/resources")}",
           "-Dfabric-api.datagen.modid=${archivesBaseName}"
         )
-        runDir("build/datagen")
+        runDirectory.set(file("build/datagen"))
       }
     }
   }
@@ -301,7 +304,7 @@ modrinth {
 tasks.modrinth { dependsOn(tasks.modrinthSyncBody) }
 tasks.publish { dependsOn(tasks.modrinth) }
 
-val publishCurseForge by tasks.registering(TaskPublishCurseForge::class) {
+val publishCurseForge = tasks.register<TaskPublishCurseForge>("publishCurseForge") {
   group = PublishingPlugin.PUBLISH_TASK_GROUP
   description = "Upload artifacts to CurseForge"
 

@@ -1,9 +1,5 @@
 package io.sc3.plethora.gameplay.modules.laser
 
-import com.github.quiltservertools.ledger.Ledger.api
-import com.github.quiltservertools.ledger.actions.ActionType
-import com.github.quiltservertools.ledger.actionutils.ActionFactory.blockBreakAction
-import com.github.quiltservertools.ledger.utility.Sources
 import com.mojang.authlib.GameProfile
 import eu.pb4.common.protection.api.CommonProtection
 import io.sc3.plethora.Plethora
@@ -14,11 +10,14 @@ import io.sc3.plethora.gameplay.PlethoraEntityTags
 import io.sc3.plethora.gameplay.PlethoraFakePlayer
 import io.sc3.plethora.gameplay.registry.Registration
 import io.sc3.plethora.gameplay.registry.Registration.ModDamageSources
+import io.sc3.plethora.integration.ledger.LedgerIntegration.logBlockBreakActionFire
+import io.sc3.plethora.integration.ledger.LedgerIntegration.logBlockBreakActionPlayer
 import io.sc3.plethora.mixin.TntBlockInvoker
 import io.sc3.plethora.util.PlayerHelpers
 import io.sc3.plethora.util.WorldPosition
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents
+import net.fabricmc.loader.api.FabricLoader
 import net.minecraft.block.Block
 import net.minecraft.block.Blocks
 import net.minecraft.block.FluidBlock
@@ -59,6 +58,11 @@ import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.sqrt
 
+object Compat {
+  val ledgerLoaded: Boolean by lazy {
+    FabricLoader.getInstance().isModLoaded("ledger")
+  }
+}
 class LaserEntity : ProjectileEntity, IPlayerOwnable {
   private var shooterPlayer: PlayerEntity? = null
   private var shooterOwner: GameProfile? = null
@@ -290,10 +294,8 @@ class LaserEntity : ProjectileEntity, IPlayerOwnable {
         val prevBlockState = world.getBlockState(position)
         val prevBlockEntity = world.getBlockEntity(position)
         val removeBlock = world.removeBlock(position, false)
-        val laserBreak: ActionType =
-          blockBreakAction(world, position, prevBlockState, player, prevBlockEntity, Sources.FIRE)
-        if (removeBlock) {
-          api.logAction(laserBreak)
+        if (Compat.ledgerLoaded) {
+          logBlockBreakActionFire(world, position, prevBlockState, player, prevBlockEntity, removeBlock)
         }
       } else if (block === Blocks.OBSIDIAN) {
         potency -= hardness
@@ -411,11 +413,7 @@ class LaserEntity : ProjectileEntity, IPlayerOwnable {
         val prevBlockState = world.getBlockState(pos)
         val prevBlockEntity = world.getBlockEntity(pos)
         breakBlock = world.breakBlock(pos, drop, player)
-        val laserBreak: ActionType =
-          blockBreakAction(world, pos, prevBlockState, player, prevBlockEntity, Sources.PLAYER)
-        if (breakBlock) {
-          api.logAction(laserBreak)
-        }
+        logBlockBreakActionPlayer(world, pos, prevBlockState, player, prevBlockEntity, breakBlock)
       } catch (_: ClassNotFoundException) {
       } catch (_: NoClassDefFoundError) {
       }

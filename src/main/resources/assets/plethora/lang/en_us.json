@@ -66,5 +66,5 @@
   "gui.plethora.config.scanner.title": "Scanner",
   "gui.plethora.config.scanner.ore_colours": "Ore Colors",
 
-  "tag.trinkets.head.face": "Face Slot"
+  "tag.item.trinkets.head.face": "Face Slot"
 }
