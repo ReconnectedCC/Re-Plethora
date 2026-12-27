@@ -1,4 +1,4 @@
-// 1.21.1	2026-06-23T10:36:49.534295085	Re:Plethora/Tags for minecraft:block
+// 1.21.1	2026-12-27T18:20:49.380545813	Re:Plethora/Tags for minecraft:block
 cdffc159e91e2c853db0f9520ed0fe912f828f42 data/minecraft/tags/block/mineable/pickaxe.json
-2882f5a3437ae84e716932be843fc13b8b596005 data/plethora/tags/block/laser_dont_drop.json
+4af9e47a99c7c74cd21d16c68fa60573da4bea13 data/plethora/tags/block/laser_dont_drop.json
 8883f37d9a94165f529c995b1d4f95c1383f2d52 data/plethora/tags/block/block_scanner_ores.json
