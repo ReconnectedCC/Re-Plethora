@@ -27,9 +27,13 @@ object MobNeuralInterface {
 
       val held = player.getStackInHand(hand)
       val head = target.getEquippedStack(HEAD)
-      val equip = held.isOf(NEURAL_INTERFACE) && held.count == 1 && head.isEmpty && !target.isBaby
-      val connect = held.isOf(NEURAL_CONNECTOR) && head.isOf(NEURAL_INTERFACE)
-      if (!equip && !connect) return@register ActionResult.PASS
+      val equip = held.isOf(NEURAL_INTERFACE)
+      if (equip) {
+        // Passing here lets Trinkets equip the interface on the player instead.
+        if (held.count != 1 || !head.isEmpty || target.isBaby) return@register ActionResult.CONSUME
+      } else if (!held.isOf(NEURAL_CONNECTOR) || !head.isOf(NEURAL_INTERFACE)) {
+        return@register ActionResult.PASS
+      }
 
       if (!world.isClient) {
         if (!canAccess(player, target, head)) return@register ActionResult.FAIL
