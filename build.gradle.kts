@@ -147,6 +147,13 @@ repositories {
   }
 }
 
+fabricApi {
+  configureTests {
+    createSourceSet.set(true)
+    enableClientGameTests.set(false)
+  }
+}
+
 dependencies {
   minecraft("com.mojang:minecraft:$minecraftVersion")
   mappings("net.fabricmc:yarn:$yarnMappings:v2")
@@ -154,6 +161,7 @@ dependencies {
   modImplementation("net.fabricmc.fabric-api:fabric-api:$fabricVersion") {
     exclude("net.fabricmc.fabric-api", "fabric-gametest-api-v1")
   }
+  add("modGametestImplementation", fabricApi.module("fabric-gametest-api-v1", fabricVersion))
   modImplementation("net.fabricmc:fabric-language-kotlin:$fabricKotlinVersion")
 
   modImplementation(include("io.sc3:sc-library:$scLibraryVersion")!!)
@@ -261,6 +269,10 @@ tasks {
       configureEach {
         jvmArguments.add("-Dfabric.debug.disableModShuffle")
         jvmArguments.add("-Dfabric-tag-conventions-v2.missingTagTranslationWarning=VERBOSE")
+      }
+      named("gameTest") {
+        val report = layout.buildDirectory.file("test-results/gameTest/results.xml")
+        systemProperties.put("fabric-api.gametest.report-file", report.map { it.asFile.absolutePath })
       }
       create("datagen") {
         client()
