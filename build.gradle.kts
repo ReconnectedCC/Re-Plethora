@@ -83,7 +83,6 @@ repositories {
     url = uri("https://maven.reconnected.cc/releases")
     content {
       includeModule("io.sc3", "sc-library")
-      includeModule("com.github.quiltservertools", "Ledger")
     }
   }
 
@@ -136,12 +135,6 @@ repositories {
     }
   }
 
-  maven("https://oss.sonatype.org/content/repositories/snapshots") {
-    // fabric-permissions-api (dependency of sc-goodies)
-    content {
-      includeModule("me.lucko", "fabric-permissions-api")
-    }
-  }
   maven("https://maven.nucleoid.xyz/") {
     // Common Protection API
     content {
@@ -203,7 +196,10 @@ dependencies {
   // sc-peripherals
   modCompileOnly("io.sc3:sc-peripherals:${scPeripheralsVersion}")
   // sc-goodies
-  modCompileOnly("io.sc3:sc-goodies:${scGoodiesVersion}")
+  modCompileOnly("io.sc3:sc-goodies:${scGoodiesVersion}") {
+    // The optional integration does not use sc-goodies' unpublished permissions snapshot.
+    exclude("me.lucko", "fabric-permissions-api")
+  }
   // Figura
   modCompileOnly("org.figuramc:figura-fabric:${figuraVersion}") {
     exclude("net.fabricmc.fabric-api")
@@ -212,7 +208,7 @@ dependencies {
   modImplementation("eu.pb4:common-protection-api:$commonProtectionVersion")
   include("eu.pb4:common-protection-api:$commonProtectionVersion")
   // Ledger
-  modCompileOnly("com.github.quiltservertools:Ledger:$ledgerVersion")
+  modCompileOnly("maven.modrinth:ledger:$ledgerVersion")
 
   // Fabric
   modCompileOnly("dev.emi:emi-fabric:${emiVersion}:api")
