@@ -12,8 +12,6 @@ accessible field net/minecraft/block/entity/AbstractFurnaceBlockEntity cookTime 
 accessible field net/minecraft/block/entity/BrewingStandBlockEntity brewTime I
 
 accessible class net/minecraft/entity/mob/SlimeEntity$SlimeMoveControl
-accessible method net/minecraft/entity/mob/ShulkerEntity canStay (Lnet/minecraft/util/math/BlockPos;Lnet/minecraft/util/math/Direction;)Z
-accessible method net/minecraft/entity/mob/ShulkerEntity setAttachedFace (Lnet/minecraft/util/math/Direction;)V
 
 accessible method net/minecraft/client/gui/DrawContext <init> (Lnet/minecraft/client/MinecraftClient;Lnet/minecraft/client/util/math/MatrixStack;Lnet/minecraft/client/render/VertexConsumerProvider$Immediate;)V
 accessible method net/minecraft/client/render/entity/model/AnimalModel getHeadParts ()Ljava/lang/Iterable;

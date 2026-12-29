@@ -122,8 +122,8 @@ public class NeuralHelpers {
             public IModuleContainer get() throws LuaException {
                 var host = computer.getEntity();
                 if (host == null || host.get() != owner) throw new LuaException("Neural interface host changed");
-                if (owner instanceof MobEntity mob && NeuralComputerHandler.tryGetServer(
-                    mob.getEquippedStack(EquipmentSlot.HEAD), mob) != computer) {
+                if (owner instanceof MobEntity mob && (MobNeuralInterface.isDenied(mob) ||
+                    NeuralComputerHandler.tryGetServer(mob.getEquippedStack(EquipmentSlot.HEAD), mob) != computer)) {
                     throw new LuaException("Neural interface removed");
                 }
                 for (int i = 0; i < MODULE_SIZE; i++) {

@@ -2,6 +2,7 @@ package io.sc3.plethora.gameplay.neural
 
 import com.mojang.authlib.GameProfile
 import eu.pb4.common.protection.api.CommonProtection
+import io.sc3.plethora.Plethora.config
 import io.sc3.plethora.gameplay.registry.Registration.ModItems.NEURAL_CONNECTOR
 import io.sc3.plethora.gameplay.registry.Registration.ModItems.NEURAL_INTERFACE
 import io.sc3.plethora.integration.vanilla.method.MobKineticMethods
@@ -15,6 +16,7 @@ import net.minecraft.entity.boss.dragon.EnderDragonPart
 import net.minecraft.entity.mob.MobEntity
 import net.minecraft.entity.player.PlayerEntity
 import net.minecraft.item.ItemStack
+import net.minecraft.registry.Registries
 import net.minecraft.util.ActionResult
 
 object MobNeuralInterface {
@@ -54,15 +56,21 @@ object MobNeuralInterface {
   }
 
   @JvmStatic
+  fun isDenied(mob: MobEntity): Boolean =
+    Registries.ENTITY_TYPE.getId(mob.type).toString() in config.neuralInterface.mobDenylist
+
+  @JvmStatic
   fun getInstaller(head: ItemStack): GameProfile? =
     head.get(CUSTOM_DATA)?.copyNbt()?.let(PlayerHelpers::readProfile)
 
   @JvmStatic
   fun tick(mob: MobEntity, head: ItemStack) {
-    // An untamed animal may have acquired an owner since installation.
+    // The server's denylist or the mob's owner may have changed since installation.
     val owner = (mob as? Tameable)?.ownerUuid
-    if (owner != null && getInstaller(head)?.id != owner) {
+    if (isDenied(mob) || (owner != null && getInstaller(head)?.id != owner)) {
       MobKineticMethods.release(mob)
+      val computer = NeuralComputerHandler.tryGetServer(head, mob)
+      if (computer?.entity?.get() === mob) computer.shutdown()
       mob.equipStack(HEAD, ItemStack.EMPTY)
       mob.setEquipmentDropChance(HEAD, MobEntity.DEFAULT_DROP_CHANCE)
       NeuralComputerHandler.clearInstance(head)
@@ -74,6 +82,7 @@ object MobNeuralInterface {
   }
 
   fun canAccess(player: PlayerEntity, mob: MobEntity, head: ItemStack): Boolean {
+    if (isDenied(mob)) return false
     if (!player.isAlive || player.isSpectator || player.world !== mob.world) return false
     if (mob.boundingBox.squaredMagnitude(player.eyePos) > 64.0) return false
 

@@ -70,7 +70,6 @@ public final class MobNeuralInterfaceRenderer<T extends MobEntity, M extends Ent
     if (model instanceof GoatEntityModel<?>) return new Placement(SIDE_MONOCLE, 2, -1, -1, NOSE);
     if (model instanceof HoglinEntityModel<?>) return new Placement(SIDE_MONOCLE, 7, -1, -11);
     if (model instanceof TadpoleEntityModel<?>) return new Placement(MONOCLE, 0, 0, 0, BODY);
-    if (model instanceof ShulkerEntityModel<?>) return new Placement(MONOCLE, 1.5f, 3, -3);
 
     if (model instanceof CreeperEntityModel<?>) return new Placement(VISOR, 0, -1, 0, HEAD);
     if (model instanceof IronGolemEntityModel<?>) return new Placement(VISOR, 0, -2, -1.5f, HEAD);
@@ -86,7 +85,6 @@ public final class MobNeuralInterfaceRenderer<T extends MobEntity, M extends Ent
     if (model instanceof BatEntityModel) return new Placement(MONOCLE, 1.5f, 0, -3, HEAD);
     if (model instanceof ParrotEntityModel) return new Placement(SIDE_MONOCLE, 1, 0, 0, HEAD);
     if (model instanceof AllayEntityModel || model instanceof VexEntityModel) return new Placement(MONOCLE, 1, -2, -2.5f, HEAD);
-    if (model instanceof WitherEntityModel<?>) return new Placement(VISOR, 0, 3, 0, "center_head");
     if (model instanceof SlimeEntityModel<?> || model instanceof MagmaCubeEntityModel<?>) return new Placement(VISOR, 0, 23, 0);
     if (model instanceof SilverfishEntityModel<?> || model instanceof EndermiteEntityModel<?>) return new Placement(MONOCLE, 0, 1, -1, "segment0");
     if (model instanceof GhastEntityModel<?>) return new Placement(VISOR, 4, 4, -4, BODY);
@@ -125,8 +123,6 @@ public final class MobNeuralInterfaceRenderer<T extends MobEntity, M extends Ent
       head = parts.next();
     } else if (model instanceof SinglePartEntityModel<?> single) {
       head = single.getPart();
-    } else if (model instanceof ShulkerEntityModel<?> shulker) {
-      head = shulker.getHead();
     } else {
       return;
     }

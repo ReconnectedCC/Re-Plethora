@@ -151,6 +151,14 @@ class PlethoraConfig {
   @ConfigSerializable
   class NeuralInterface {
     @JvmField
+    @Comment("Entity IDs that cannot wear neural interfaces. Existing interfaces drop when the mob loads.")
+    var mobDenylist = mutableSetOf(
+      "minecraft:wither",
+      "minecraft:ender_dragon",
+      "minecraft:shulker"
+    )
+
+    @JvmField
     @Comment("List of pocket upgrade item IDs that can be used in neural interface as peripherals.")
     var peripheralItemIds = mutableSetOf(
       "computercraft:speaker",

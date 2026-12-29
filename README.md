@@ -40,37 +40,43 @@ if not ok then print(reason) end
 You can close the screen after starting the program. The computer keeps running while the mob is loaded.
 
 `walk(x, y, z[, speed])` requests movement relative to the mob in world coordinates. The default limits are
-32 blocks per axis and a speed multiplier from 1 to 3. A successful call starts navigation or completes a
-teleport. Use `isWalking()` to check whether the mob is still following a path. A path can end early if the
-way becomes blocked.
+32 blocks per axis and a speed multiplier from 1 to 3. A successful call starts navigation.
+Use `isWalking()` to check whether the mob is still following a path. A path can end early if the way
+becomes blocked.
 
 Ghasts, phantoms and vexes fly, and both kinds of squid swim. For example, `n.walk(4, 2, 0)` asks a ghast to fly
 four blocks east and two blocks up. Use `n.walk(4, -1, 0)` to send a squid east and down in a deep pool.
 If the mob cannot find a route to the destination, `walk` returns `false, "No path exists"`.
 
-- **Shulkers** teleport immediately. Use whole blocks, such as `n.walk(5, 0, 0)`. The destination must be
-  empty, with a solid face to attach to and room for the shell to open. A wall or ceiling works too.
-  An invalid target returns `false` and a reason. After a successful teleport, `isWalking()` is already false.
-- **Ender Dragons** fly in a straight line. For example, `n.walk(6, 3, 0)` flies six blocks east and three
-  up. Allow space for the dragon's full body along the route. It stops at obstacles and unloaded terrain.
-  During neural control the dragon cannot break blocks or attack nearby entities. Its death phase takes
-  priority over computer commands.
+Call `disableAI()` before giving orders to suspend the mob's own goals. Call `enableAI()` to cancel
+movement and restore normal behavior. Control also ends when the computer shuts down, the augment
+is removed or the mob unloads.
 
-Call `disableAI()` before giving orders to suspend the mob's own goals and keep a dragon hovering after
-arrival. Call `enableAI()` to cancel movement and restore normal behavior. Control also ends when the
-computer shuts down, the augment is removed or the mob unloads.
+### Blocking specific mobs
+
+By default, Withers, Ender Dragons and Shulkers cannot wear neural interfaces. To block additional mobs,
+add their full entity IDs to the server's `config/plethora.hocon` and restart the server. The list replaces
+the defaults, so keep any IDs you still want to block. Modded entity IDs work too.
+
+```hocon
+neural-interface {
+    mob-denylist = ["minecraft:wither", "minecraft:ender_dragon", "minecraft:shulker"]
+}
+```
+
+If a blocked mob already has an interface, it drops the interface with its contents when the mob loads.
 
 ## Running the movement tests
 
 Install JDK 25 for the Gradle daemon and JDK 21 for Minecraft. Run `./gradlew runGameTest` to start the
 headless Fabric GameTest server. The suite also runs as part of `./gradlew check`.
 
-Each of the 82 vanilla mob types gets a neural interface with a kinetic augment through the interaction
-callback. A CC:Tweaked startup program calls `disableAI()`, `look()` and `walk(5, 0, 0)`. The tests check
-the Lua result and server position. Standard navigation must move the mob more than one block east.
-Shulkers and dragons must reach the requested position. Separate cases cover swimming, flight, teleport
-clearance, cancellation, obstacles, argument limits and launch. The XML report is in
-`build/test-results/gameTest/results.xml`.
+Each of the 79 eligible vanilla mob types gets a neural interface with a kinetic augment through the
+interaction callback. A CC:Tweaked startup program calls `disableAI()`, `look()` and `walk(5, 0, 0)`.
+The tests check the Lua result and verify that the mob moves more than one block east. For all three
+blocked mobs, the tests verify that installation and connector access fail and existing interfaces drop
+intact. Separate cases cover a custom denylist, swimming, flight, cancellation, argument limits and launch.
+The XML report is in `build/test-results/gameTest/results.xml`.
 
 ## Port status
 The port to Fabric is still ongoing. SwitchCraft's needs were prioritised in the port, but we eventually aim to support

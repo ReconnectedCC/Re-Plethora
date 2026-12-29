@@ -1,5 +1,7 @@
 package io.sc3.plethora.util.config
 
+import net.minecraft.util.Identifier
+
 object ConfigValidator {
   @Throws(ConfigValidationException::class)
   fun PlethoraConfig.validate() {
@@ -24,6 +26,13 @@ object ConfigValidator {
     min("sensor.radius", sensor.radius.toDouble())
     min("sensor.maxRadius", sensor.maxRadius.toDouble())
     min("sensor.senseLevelCost", sensor.senseLevelCost.toDouble())
+
+    for (id in neuralInterface.mobDenylist) {
+      val type = Identifier.tryParse(id)
+      if (type == null || type.path.isEmpty() || type.toString() != id) {
+        throw ConfigValidationException("neuralInterface.mobDenylist ($id)")
+      }
+    }
 
     min("costSystem.initial", costSystem.initial)
     min("costSystem.regen", costSystem.regen)

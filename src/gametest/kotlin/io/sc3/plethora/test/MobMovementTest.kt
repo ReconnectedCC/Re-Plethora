@@ -1,9 +1,13 @@
 package io.sc3.plethora.test
 
 import dan200.computercraft.api.filesystem.MountConstants.WRITE_OPTIONS
+import dev.emi.trinkets.api.TrinketsApi
+import io.sc3.plethora.Plethora.config
+import io.sc3.plethora.gameplay.neural.MobNeuralInterface
 import io.sc3.plethora.gameplay.neural.NeuralComputerHandler
 import io.sc3.plethora.gameplay.neural.NeuralHelpers
 import io.sc3.plethora.gameplay.registry.Registration.ModItems.KINETIC_MODULE
+import io.sc3.plethora.gameplay.registry.Registration.ModItems.NEURAL_CONNECTOR
 import io.sc3.plethora.gameplay.registry.Registration.ModItems.NEURAL_INTERFACE
 import io.sc3.plethora.integration.vanilla.method.MobKineticControl
 import net.fabricmc.fabric.api.event.player.UseEntityCallback
@@ -14,7 +18,6 @@ import net.minecraft.component.type.NbtComponent
 import net.minecraft.entity.EntityType
 import net.minecraft.entity.EquipmentSlot.HEAD
 import net.minecraft.entity.boss.dragon.EnderDragonEntity
-import net.minecraft.entity.boss.dragon.phase.PhaseType
 import net.minecraft.entity.mob.MobEntity
 import net.minecraft.entity.passive.BatEntity
 import net.minecraft.inventory.Inventories
@@ -24,10 +27,9 @@ import net.minecraft.test.CustomTestProvider
 import net.minecraft.test.GameTest
 import net.minecraft.test.TestContext
 import net.minecraft.test.TestFunction
+import net.minecraft.util.ActionResult
 import net.minecraft.util.Hand.MAIN_HAND
 import net.minecraft.util.collection.DefaultedList
-import net.minecraft.util.math.BlockPos
-import net.minecraft.util.math.Direction
 import net.minecraft.util.math.Vec3d
 import net.minecraft.world.GameMode
 import java.nio.channels.Channels
@@ -46,17 +48,17 @@ class MobMovementTest : FabricGameTest {
   private val mobs = swimmers + listOf(
     EntityType.ALLAY, EntityType.ARMADILLO, EntityType.BAT, EntityType.BEE, EntityType.BLAZE, EntityType.BOGGED,
     EntityType.BREEZE, EntityType.CAMEL, EntityType.CAT, EntityType.CAVE_SPIDER, EntityType.CHICKEN,
-    EntityType.COW, EntityType.CREEPER, EntityType.DONKEY, EntityType.DROWNED, EntityType.ENDER_DRAGON,
+    EntityType.COW, EntityType.CREEPER, EntityType.DONKEY, EntityType.DROWNED,
     EntityType.ENDERMAN, EntityType.ENDERMITE, EntityType.EVOKER, EntityType.FOX, EntityType.FROG,
     EntityType.GHAST, EntityType.GIANT, EntityType.GOAT, EntityType.HOGLIN, EntityType.HORSE, EntityType.HUSK,
     EntityType.ILLUSIONER, EntityType.IRON_GOLEM, EntityType.LLAMA, EntityType.MAGMA_CUBE, EntityType.MOOSHROOM,
     EntityType.MULE, EntityType.OCELOT, EntityType.PANDA, EntityType.PARROT, EntityType.PHANTOM, EntityType.PIG,
     EntityType.PIGLIN, EntityType.PIGLIN_BRUTE, EntityType.PILLAGER, EntityType.POLAR_BEAR, EntityType.RABBIT,
-    EntityType.RAVAGER, EntityType.SHEEP, EntityType.SHULKER, EntityType.SILVERFISH, EntityType.SKELETON,
+    EntityType.RAVAGER, EntityType.SHEEP, EntityType.SILVERFISH, EntityType.SKELETON,
     EntityType.SKELETON_HORSE, EntityType.SLIME, EntityType.SNIFFER, EntityType.SNOW_GOLEM, EntityType.SPIDER,
     EntityType.STRAY, EntityType.STRIDER, EntityType.TRADER_LLAMA, EntityType.TURTLE, EntityType.VEX,
     EntityType.VILLAGER, EntityType.VINDICATOR, EntityType.WANDERING_TRADER, EntityType.WARDEN, EntityType.WITCH,
-    EntityType.WITHER, EntityType.WITHER_SKELETON, EntityType.WOLF, EntityType.ZOGLIN, EntityType.ZOMBIE,
+    EntityType.WITHER_SKELETON, EntityType.WOLF, EntityType.ZOGLIN, EntityType.ZOMBIE,
     EntityType.ZOMBIE_HORSE, EntityType.ZOMBIE_VILLAGER, EntityType.ZOMBIFIED_PIGLIN
   )
 
@@ -65,16 +67,10 @@ class MobMovementTest : FabricGameTest {
   @CustomTestProvider
   fun movement(): Collection<TestFunction> = mobs.mapIndexed { index, type ->
     val name = Registries.ENTITY_TYPE.getId(type).path
-    val template = if (type == EntityType.ENDER_DRAGON) FLIGHT else ARENA
-    TestFunction("movement-${index / 12}", "movement.$name", template, LIMIT, 0L, true) { context ->
+    TestFunction("movement-${index / 12}", "movement.$name", ARENA, LIMIT, 0L, true) { context ->
       val mob = context.setupMob(type)
-      // Vanilla paths can stop short or overshoot. The two direct moves must arrive exactly.
-      context.runProgram(mob, "assert(n.walk(5, 0, 0))") { delta ->
-        when (type) {
-          EntityType.SHULKER, EntityType.ENDER_DRAGON -> delta.distanceTo(Vec3d(5.0, 0.0, 0.0)) < 1e-5
-          else -> delta.x > 1.0
-        }
-      }
+      // Vanilla paths can stop short or overshoot.
+      context.runProgram(mob, "assert(n.walk(5, 0, 0))") { it.x > 1.0 }
     }
   }
 
@@ -93,112 +89,78 @@ class MobMovementTest : FabricGameTest {
     }
   }
 
-  @GameTest(templateName = ARENA, tickLimit = LIMIT)
-  fun shulkerAttachesToWall(context: TestContext) {
-    val shulker = context.setupMob(EntityType.SHULKER)
-    context.setBlockState(8, 3, 4, Blocks.STONE)
-    context.runProgram(shulker, """
-      assert(n.walk(4, 2, 0))
-      assert(not n.isWalking())
-    """) { it == Vec3d(4.0, 2.0, 0.0) && shulker.attachedFace == Direction.EAST }
-  }
-
-  @GameTest(templateName = ARENA, tickLimit = LIMIT)
-  fun shulkerRejectsUnsafeTargets(context: TestContext) {
-    val shulker = context.setupMob(EntityType.SHULKER)
-    context.setBlockState(8, 1, 4, Blocks.STONE)
-    context.setBlockState(5, 2, 4, Blocks.STONE)
-    context.spawnEntity(EntityType.COW, Vec3d(3.5, 1.0, 7.5)).isAiDisabled = true
-    context.runProgram(shulker, """
-      assert(not n.walk(5, 0, 0), "solid block")
-      assert(not n.walk(2, 0, 0), "blocked lid")
-      assert(not n.walk(0, 0, 3), "occupied")
-      assert(not n.walk(0, 4, 0), "unsupported")
-      assert(not n.walk(3.5, 0, 0), "fractional")
-      assert(not n.isWalking())
-    """) { it == Vec3d.ZERO }
-  }
-
-  @GameTest(templateName = FLIGHT, tickLimit = LIMIT)
-  fun dragonFliesAndHovers(context: TestContext) {
-    val dragon = context.setupMob(EntityType.ENDER_DRAGON)
-    val origin = dragon.pos
-    var inFlight = false
-    context.runAtEveryTick {
-      val dx = dragon.x - origin.x
-      if (dx in 0.1..5.9) inFlight = true
-    }
-    context.runProgram(dragon, """
-      assert(n.walk(6, 3, -1.5, 1.5))
-      assert(n.isWalking())
-      while n.isWalking() do sleep(0.05) end
-      sleep(0.25)
-    """) { inFlight && it.distanceTo(Vec3d(6.0, 3.0, -1.5)) < 1e-5 && dragon.velocity == Vec3d.ZERO }
-  }
-
-  @GameTest(templateName = FLIGHT, tickLimit = LIMIT)
-  fun dragonRejectsBlockedDestination(context: TestContext) {
-    val dragon = context.setupMob(EntityType.ENDER_DRAGON)
-    context.setBlockState(24, 5, 12, Blocks.STONE)
-    context.runProgram(dragon, """
-      assert(not n.walk(6, 0, 0))
-      assert(not n.isWalking())
-    """) { it == Vec3d.ZERO && context.getBlockState(BlockPos(24, 5, 12)).isOf(Blocks.STONE) }
-  }
-
-  @GameTest(templateName = FLIGHT, tickLimit = LIMIT)
-  fun dragonStopsAtNewObstacle(context: TestContext) {
-    val dragon = context.setupMob(EntityType.ENDER_DRAGON)
-    val start = dragon.x
-    var blocked = false
-    context.runAtEveryTick {
-      if (!blocked && dragon.x > start + 0.1) {
-        context.setBlockState(24, 5, 12, Blocks.STONE)
-        blocked = true
+  @CustomTestProvider
+  fun deniedMobs(): Collection<TestFunction> = listOf(
+    EntityType.WITHER, EntityType.ENDER_DRAGON, EntityType.SHULKER
+  ).map { type ->
+    val name = Registries.ENTITY_TYPE.getId(type).path
+    val template = if (type == EntityType.ENDER_DRAGON) FLIGHT else ARENA
+    TestFunction("denylist", "denylist.$name", template, 20, 0L, true) { context ->
+      val start = if (type == EntityType.ENDER_DRAGON) Vec3d(12.5, 4.0, 12.5) else Vec3d(3.5, 1.0, 4.5)
+      context.setBlockState(3, 0, 4, Blocks.STONE)
+      val mob = context.spawnEntity(type, start)
+      mob.isAiDisabled = true
+      val original = context.assertDenied(mob)
+      context.waitAndRun(2) {
+        context.assertTrue(mob.getEquippedStack(HEAD).isEmpty, "Denied mob kept its interface")
+        val drops = context.getEntities(EntityType.ITEM)
+        context.assertTrue(drops.size == 1, "Expected exactly one dropped interface")
+        val drop = drops.single().stack
+        context.assertTrue(ItemStack.areEqual(original, drop), "Dropped interface or contents changed")
+        context.assertTrue(NeuralComputerHandler.tryGetServer(drop, mob) == null, "Denied computer is active")
+        mob.discard()
+        context.complete()
       }
     }
-    context.runProgram(dragon, """
-      assert(n.walk(6, 0, 0))
-      while n.isWalking() do sleep(0.05) end
-    """) { blocked && it.x in 0.1..3.5 && context.getBlockState(BlockPos(24, 5, 12)).isOf(Blocks.STONE) }
   }
 
-  @GameTest(templateName = FLIGHT, tickLimit = LIMIT)
-  fun dragonReleasesControl(context: TestContext) {
-    val dragon = context.setupMob(EntityType.ENDER_DRAGON)
-    context.runProgram(dragon, """
-      assert(n.walk(6, 0, 0))
+  @GameTest(templateName = ARENA)
+  fun customDenylist(context: TestContext) {
+    val cow = context.spawnEntity(EntityType.COW, 3, 1, 4)
+    val settings = config.neuralInterface
+    val original = settings.mobDenylist
+    try {
+      settings.mobDenylist = mutableSetOf("minecraft:cow")
+      context.assertDenied(cow)
+    } finally {
+      settings.mobDenylist = original
+    }
+    context.assertTrue(!MobNeuralInterface.isDenied(cow), "Cow remained denied after restoring config")
+    cow.discard()
+    context.complete()
+  }
+
+  private fun TestContext.assertDenied(mob: MobEntity): ItemStack {
+    val player = createMockPlayer(GameMode.SURVIVAL)
+    player.setPosition(mob.pos.add(0.0, 0.0, -2.0))
+    val original = kineticInterface()
+    player.setStackInHand(MAIN_HAND, original.copy())
+    val target = if (mob is EnderDragonEntity) mob.head else mob
+    val result = UseEntityCallback.EVENT.invoker().interact(player, world, MAIN_HAND, target, null)
+    assertTrue(result != ActionResult.PASS, "Click passed through to Trinkets")
+    assertTrue(ItemStack.areEqual(original, player.mainHandStack), "Denied interaction changed held item")
+    assertTrue(!TrinketsApi.getTrinketComponent(player).orElseThrow().isEquipped(NEURAL_INTERFACE),
+      "Player equipped the interface")
+    assertTrue(mob.getEquippedStack(HEAD).isEmpty, "Interface attached to denied mob")
+
+    // Simulate an interface loaded from a world saved before this mob was denied.
+    mob.equipStack(HEAD, original.copy())
+    player.setStackInHand(MAIN_HAND, ItemStack(NEURAL_CONNECTOR))
+    val open = UseEntityCallback.EVENT.invoker().interact(player, world, MAIN_HAND, target, null)
+    assertTrue(open == ActionResult.FAIL, "Connector interaction was not denied")
+    assertTrue(NeuralComputerHandler.tryGetServer(mob.getEquippedStack(HEAD), mob) == null, "Computer booted")
+    return original
+  }
+
+  @GameTest(templateName = ARENA, tickLimit = LIMIT)
+  fun ghastReleasesControl(context: TestContext) {
+    val ghast = context.setupMob(EntityType.GHAST)
+    context.runProgram(ghast, """
+      assert(n.walk(7, 0, 0))
       assert(n.isWalking())
       n.enableAI()
       assert(not n.isWalking())
-    """) { it.x < 6.0 && !(dragon as MobKineticControl).hasNeuralPath() }
-  }
-
-  @GameTest(templateName = FLIGHT, tickLimit = LIMIT)
-  fun dragonLosesInterface(context: TestContext) {
-    val dragon = context.setupMob(EntityType.ENDER_DRAGON)
-    val start = dragon.x
-    context.runAtEveryTick {
-      if (dragon.x > start && !dragon.getEquippedStack(HEAD).isEmpty) dragon.equipStack(HEAD, ItemStack.EMPTY)
-    }
-    context.runProgram(dragon, "assert(n.walk(6, 0, 0))") {
-      it.x in 0.01..1.0 && !(dragon as MobKineticControl).hasNeuralPath() &&
-        dragon.phaseManager.current.pathTarget != null
-    }
-  }
-
-  @GameTest(templateName = FLIGHT, tickLimit = LIMIT)
-  fun dragonDeathTakesPriority(context: TestContext) {
-    val dragon = context.setupMob(EntityType.ENDER_DRAGON)
-    dragon.fightOrigin = dragon.blockPos.west(12)
-    val start = dragon.x
-    context.runAtEveryTick {
-      if (dragon.x > start) dragon.phaseManager.setPhase(PhaseType.DYING)
-    }
-    context.runProgram(dragon, "assert(n.walk(6, 0, 0))") {
-      dragon.phaseManager.current.type == PhaseType.DYING && dragon.health == 1f &&
-        !(dragon as MobKineticControl).hasNeuralPath()
-    }
+    """) { it.x < 7.0 && !(ghast as MobKineticControl).hasNeuralPath() }
   }
 
   @GameTest(templateName = ARENA, tickLimit = LIMIT)
@@ -227,16 +189,11 @@ class MobMovementTest : FabricGameTest {
 
   private fun <T : MobEntity> TestContext.setupMob(type: EntityType<T>): T {
     val aquatic = type in swimmers
-    val start = when {
-      type == EntityType.ENDER_DRAGON -> Vec3d(12.5, 4.0, 12.5)
-      aquatic || type == EntityType.GHAST -> Vec3d(3.5, 3.0, 4.5)
-      else -> Vec3d(3.5, 1.0, 4.5)
-    }
-    if (type != EntityType.ENDER_DRAGON) {
-      for (x in 0..15) for (z in 0..11) {
-        setBlockState(x, 0, z, Blocks.STONE)
-        if (aquatic) for (y in 1..5) setBlockState(x, y, z, Blocks.WATER)
-      }
+    val y = if (aquatic || type == EntityType.GHAST) 3.0 else 1.0
+    val start = Vec3d(3.5, y, 4.5)
+    for (x in 0..15) for (z in 0..11) {
+      setBlockState(x, 0, z, Blocks.STONE)
+      if (aquatic) for (depth in 1..5) setBlockState(x, depth, z, Blocks.WATER)
     }
     val mob = spawnEntity(type, start)
     mob.isInvulnerable = true
@@ -246,21 +203,27 @@ class MobMovementTest : FabricGameTest {
 
     val player = createMockPlayer(GameMode.SURVIVAL)
     player.setPosition(mob.pos.add(0.0, 0.0, -2.0))
+    val stack = kineticInterface()
+    player.setStackInHand(MAIN_HAND, stack)
+    UseEntityCallback.EVENT.invoker().interact(player, world, MAIN_HAND, mob, null)
+    assertTrue(stack.isEmpty && mob.getEquippedStack(HEAD).isOf(NEURAL_INTERFACE), "Interface did not attach")
+    return mob
+  }
+
+  private fun TestContext.kineticInterface(): ItemStack {
     val items = DefaultedList.ofSize(NeuralHelpers.INV_SIZE, ItemStack.EMPTY)
     items[NeuralHelpers.PERIPHERAL_SIZE] = ItemStack(KINETIC_MODULE)
     val stack = ItemStack(NEURAL_INTERFACE)
     NbtComponent.set(CUSTOM_DATA, stack) { Inventories.writeNbt(it, items, world.registryManager) }
-    player.setStackInHand(MAIN_HAND, stack)
-    val target = if (mob is EnderDragonEntity) mob.head else mob
-    UseEntityCallback.EVENT.invoker().interact(player, world, MAIN_HAND, target, null)
-    assertTrue(stack.isEmpty && mob.getEquippedStack(HEAD).isOf(NEURAL_INTERFACE), "Interface did not attach")
-    return mob
+    return stack
   }
 
   private fun TestContext.runProgram(mob: MobEntity, program: String, passed: (Vec3d) -> Boolean) {
     val computer = NeuralComputerHandler.getServer(mob.getEquippedStack(HEAD), mob, null)
     val script = """
       local ok, err = pcall(function()
+        -- The computer can boot before the mob's first tick attaches its modules.
+        while not peripheral.isPresent("back") do os.pullEvent("peripheral") end
         local n = assert(peripheral.wrap("back"))
         n.disableAI()
         n.look(-90, 0)
