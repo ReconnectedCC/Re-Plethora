@@ -2,11 +2,8 @@
 Re-Plethora is a fork of [Plethora-Fabric](https://github.com/SwitchCraftCC/Plethora-Fabric), following its inactive state since SwitchCraft has been closed.  
 This fork is maintained by the ReconnectedCC team, with the goal of keeping compatibility with ComputerCraft and restoring original Plethora features such as computer minecarts.
 
-Below follows Plethora-Fabric's README:
-
-Plethora is a ComputerCraft/CC:Tweaked peripheral provider for Minecraft 1.20.1. Plethora-Fabric is a port of 
-[Plethora](https://github.com/SquidDev-CC/plethora) for Fabric 1.20.1. It aims to provide both metadata and
-peripherals for vanilla Minecraft and (*TODO*) mainstream mods.
+This branch targets **Minecraft Java 1.21.1**. It brings [Plethora](https://github.com/SquidDev-CC/plethora)
+to Fabric and provides CC:Tweaked peripherals and metadata for vanilla Minecraft and other mods.
 
 Plethora also adds a series of "modules" to the game. These modules can be used by the player with varying success.
 They really come in to their element when put in a manipulator, providing a series of methods which allow
@@ -61,11 +58,12 @@ as much of the original mod as possible. For a detailed list of differences to t
 to migrate your code, see the changes list at [docs.sc3.io](https://docs.sc3.io/features/plethora.html).
 
 ## Requirements
-- Minecraft 1.20.1
-- [Fabric](https://fabricmc.net/use/installer)
+- Minecraft 1.21.1 with Java 21 or newer
+- [Fabric Loader](https://fabricmc.net/use/installer) 0.18.2 or newer
 - [Fabric API](https://modrinth.com/mod/fabric-api)
-- [CC: Tweaked](https://modrinth.com/mod/cc-tweaked)
-- [Trinkets](https://modrinth.com/mod/trinkets)
+- [Fabric Language Kotlin](https://modrinth.com/mod/fabric-language-kotlin) 1.13.12+kotlin.2.4.0 or newer
+- [CC: Tweaked](https://modrinth.com/mod/cc-tweaked) 1.123.0 or newer
+- [Trinkets](https://modrinth.com/mod/trinkets) 3.10.0 or newer
 
 ## Documentation
 There is pretty comprehensive documentation on [the Plethora website](https://squiddev-cc.github.io/plethora/). This
