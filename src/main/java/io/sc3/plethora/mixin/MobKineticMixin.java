@@ -2,11 +2,13 @@ package io.sc3.plethora.mixin;
 
 import io.sc3.plethora.gameplay.registry.Registration;
 import io.sc3.plethora.integration.vanilla.method.MobKineticControl;
+import io.sc3.plethora.integration.vanilla.method.NeuralMovement;
 import io.sc3.plethora.integration.vanilla.method.NeuralPath;
 import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.ai.control.JumpControl;
 import net.minecraft.entity.ai.control.MoveControl;
 import net.minecraft.entity.ai.pathing.EntityNavigation;
+import net.minecraft.entity.boss.dragon.EnderDragonEntity;
 import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.entity.mob.PhantomEntity;
 import net.minecraft.entity.mob.SlimeEntity;
@@ -27,10 +29,10 @@ public abstract class MobKineticMixin implements MobKineticControl {
   @Shadow protected JumpControl jumpControl;
 
   @Unique @Nullable private ItemStack plethora$controller;
-  @Unique @Nullable private NeuralPath plethora$path;
+  @Unique @Nullable private NeuralMovement plethora$path;
 
   @Override
-  public void startNeuralPath(NeuralPath path) {
+  public void startNeuralPath(NeuralMovement path) {
     navigation.stop();
     plethora$path = path;
   }
@@ -49,25 +51,29 @@ public abstract class MobKineticMixin implements MobKineticControl {
     navigation.stop();
   }
 
-  @Inject(method = "tickNewAi", at = @At("HEAD"), cancellable = true)
-  private void plethora$tickControlledMob(CallbackInfo ci) {
-    if (plethora$controller == null && plethora$path == null) return;
+  @Override
+  public boolean tickNeuralControl() {
+    if (plethora$controller == null && plethora$path == null) return false;
 
     var mob = (MobEntity) (Object) this;
     var controller = plethora$path == null ? plethora$controller : plethora$path.getController();
     if (mob.getEquippedStack(EquipmentSlot.HEAD) != controller
         || !controller.isOf(Registration.ModItems.NEURAL_INTERFACE)) {
       setNeuralController(null);
-      return;
+      return false;
     }
 
     if (plethora$path != null) {
-      if (!plethora$path.tick(mob)) {
+      if (mob.hasVehicle() || mob.getControllingPassenger() != null || !plethora$path.tick(mob)) {
         NeuralPath.stop(mob);
         plethora$path = null;
       }
-      ci.cancel();
-      return;
+      return true;
+    }
+
+    if (mob instanceof EnderDragonEntity) {
+      NeuralPath.stop(mob);
+      return true;
     }
 
     // Vanilla NoAI would also disable path following. Skip the goal selectors,
@@ -87,6 +93,11 @@ public abstract class MobKineticMixin implements MobKineticControl {
     // A phantom keeps flying towards its own target even with its goals suspended.
     if (!(mob instanceof PhantomEntity)) moveControl.tick();
     jumpControl.tick();
-    ci.cancel();
+    return true;
+  }
+
+  @Inject(method = "tickNewAi", at = @At("HEAD"), cancellable = true)
+  private void plethora$tickControlledMob(CallbackInfo ci) {
+    if (tickNeuralControl()) ci.cancel();
   }
 }

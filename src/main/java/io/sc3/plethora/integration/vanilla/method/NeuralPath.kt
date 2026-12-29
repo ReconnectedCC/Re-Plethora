@@ -5,6 +5,7 @@ import net.minecraft.entity.ai.pathing.BirdNavigation
 import net.minecraft.entity.ai.pathing.EntityNavigation
 import net.minecraft.entity.ai.pathing.Path
 import net.minecraft.entity.ai.pathing.SwimNavigation
+import net.minecraft.entity.boss.dragon.EnderDragonEntity
 import net.minecraft.entity.mob.GhastEntity
 import net.minecraft.entity.mob.MobEntity
 import net.minecraft.entity.mob.PhantomEntity
@@ -16,10 +17,14 @@ import net.minecraft.util.math.ChunkSectionPos.getSectionCoord
 import net.minecraft.util.math.Vec3d
 import kotlin.math.atan2
 
+sealed class NeuralMovement(mob: MobEntity) {
+  val controller = mob.getEquippedStack(HEAD)
+  abstract fun tick(mob: MobEntity): Boolean
+}
+
 // These mobs inherit ground navigation but normally fly or swim without using paths.
 // Keep the computer's route separate so their own goals retain the original navigator.
-class NeuralPath(mob: MobEntity, private val path: Path, private val target: Vec3d, speed: Double) {
-  val controller = mob.getEquippedStack(HEAD)
+class NeuralPath(mob: MobEntity, private val path: Path, private val target: Vec3d, speed: Double) : NeuralMovement(mob) {
   private val step = 0.2 * speed
   private var ticksLeft = TICKS_PER_NODE
 
@@ -28,8 +33,8 @@ class NeuralPath(mob: MobEntity, private val path: Path, private val target: Vec
     if (path.length > 1) path.next()
   }
 
-  fun tick(mob: MobEntity): Boolean {
-    if (mob.hasVehicle() || mob.controllingPassenger != null || --ticksLeft <= 0) return false
+  override fun tick(mob: MobEntity): Boolean {
+    if (--ticksLeft <= 0) return false
 
     while (!path.isFinished) {
       // Use the exact relative destination for the last step, including fractional coordinates.
@@ -87,6 +92,7 @@ class NeuralPath(mob: MobEntity, private val path: Path, private val target: Vec
       when (mob) {
         // Cancel any pending MOVE_TO order. Otherwise the old flight resumes after the last node.
         is GhastEntity, is VexEntity -> mob.moveControl.strafeTo(0f, 0f)
+        is EnderDragonEntity -> mob.yawAcceleration = 0f
         is PhantomEntity -> Unit // Its move control ignores MOVE_TO and steers toward a circling target.
         is SquidEntity -> mob.setSwimmingVector(0f, 0f, 0f)
         else -> return

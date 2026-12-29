@@ -16,11 +16,13 @@ import net.minecraft.entity.boss.dragon.EnderDragonEntity
 import net.minecraft.entity.mob.MobEntity
 import net.minecraft.entity.mob.ShulkerEntity
 import net.minecraft.item.ItemStack
+import kotlin.math.ceil
 import kotlin.math.sqrt
 
 interface MobKineticControl {
   fun setNeuralController(stack: ItemStack?)
-  fun startNeuralPath(path: NeuralPath)
+  fun startNeuralPath(path: NeuralMovement)
+  fun tickNeuralControl(): Boolean
   fun hasNeuralPath(): Boolean
 }
 
@@ -61,7 +63,7 @@ object MobKineticMethods {
   val WALK = SubtargetedModuleMethod.of(
     "walk", KINETIC_M, MobEntity::class.java,
     "function(x:number, y:number, z:number, [speed:number]):boolean, string|nil -- " +
-      "Walk to a position relative to the mob, at the given speed multiplier (default 1).",
+      "Move by a relative offset. Dragons fly and shulkers teleport by whole blocks.",
     ::walk
   )
 
@@ -73,19 +75,43 @@ object MobKineticMethods {
     val z = args.assertDoubleBetween(2, -range, range, "Z coordinate out of bounds (%s)")
     val speed = assertDoubleBetween(args.optFiniteDouble(3, 1.0), 1.0, kinetic.walkSpeed, "Speed out of bounds (%s)")
 
-    val cost = sqrt(x * x + y * y + z * z) * kinetic.walkCost
+    val distance = sqrt(x * x + y * y + z * z)
+    val cost = distance * kinetic.walkCost
     return unbaked.costHandler.await(cost) {
       val mob = unbaked.mob()
-      // Dragons use flight phases and shulkers teleport. Neither follows navigation paths.
-      if (mob is EnderDragonEntity || mob is ShulkerEntity) {
-        return@await FutureMethodResult.failure("This mob does not follow paths")
-      }
       // A passenger's navigation may actually belong to its mount.
       if (mob.isAiDisabled || mob.hasVehicle() || mob.controllingPassenger != null) {
         return@await FutureMethodResult.failure("Cannot move this mob")
       }
 
       val target = mob.pos.add(x, y, z)
+
+      // Shulkers and dragons do not use navigation nodes. Charge per block of direct travel
+      // after validating the destination, before changing position or replacing a flight.
+      fun moveDirectly(move: () -> Unit): FutureMethodResult {
+        val blocks = ceil(distance).coerceAtLeast(1.0)
+        if (!unbaked.costHandler.consume(blocks * PATH_NODE_COST * speed)) {
+          return FutureMethodResult.failure("Insufficient energy")
+        }
+        move()
+        return FutureMethodResult.result(true)
+      }
+
+      if (mob is ShulkerEntity) {
+        if (x % 1 != 0.0 || y % 1 != 0.0 || z % 1 != 0.0) {
+          return@await FutureMethodResult.failure("Shulkers require whole-block offsets")
+        }
+        val teleport = ShulkerTeleport.find(mob, target)
+          ?: return@await FutureMethodResult.failure("No valid attachment at destination")
+        return@await moveDirectly(teleport::teleport)
+      }
+
+      if (mob is EnderDragonEntity) {
+        val flight = DragonFlight.find(mob, target, speed)
+          ?: return@await FutureMethodResult.failure("No path exists")
+        return@await moveDirectly { (mob as MobKineticControl).startNeuralPath(flight) }
+      }
+
       val navigator = NeuralPath.navigator(mob)
       val path = if (navigator != null) {
         NeuralPath.findPath(mob, navigator, target)
