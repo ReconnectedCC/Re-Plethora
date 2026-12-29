@@ -8,6 +8,7 @@ import net.minecraft.entity.ai.control.JumpControl;
 import net.minecraft.entity.ai.control.MoveControl;
 import net.minecraft.entity.ai.pathing.EntityNavigation;
 import net.minecraft.entity.mob.MobEntity;
+import net.minecraft.entity.mob.PhantomEntity;
 import net.minecraft.entity.mob.SlimeEntity;
 import net.minecraft.entity.passive.RabbitEntity;
 import net.minecraft.item.ItemStack;
@@ -83,7 +84,8 @@ public abstract class MobKineticMixin implements MobKineticControl {
       }
       slime.look(yaw, false);
     }
-    moveControl.tick();
+    // A phantom keeps flying towards its own target even with its goals suspended.
+    if (!(mob instanceof PhantomEntity)) moveControl.tick();
     jumpControl.tick();
     ci.cancel();
   }

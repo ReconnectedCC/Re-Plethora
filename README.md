@@ -46,7 +46,7 @@ You can close the screen after starting the program. The computer keeps running 
 32 blocks per axis and a speed multiplier from 1 to 3. A successful call starts navigation. Use `isWalking()`
 to check whether the mob is still following a path. A path can end early if the way becomes blocked.
 
-Ghasts and vexes fly, and both kinds of squid swim. For example, `n.walk(4, 2, 0)` asks a ghast to fly
+Ghasts, phantoms and vexes fly, and both kinds of squid swim. For example, `n.walk(4, 2, 0)` asks a ghast to fly
 four blocks east and two blocks up. Use `n.walk(4, -1, 0)` to send a squid east and down in a deep pool.
 If the mob cannot find a route to the destination, `walk` returns `false, "No path exists"`. Shulkers
 and Ender Dragons do not follow walking paths.

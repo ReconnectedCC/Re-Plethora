@@ -7,6 +7,7 @@ import net.minecraft.entity.ai.pathing.Path
 import net.minecraft.entity.ai.pathing.SwimNavigation
 import net.minecraft.entity.mob.GhastEntity
 import net.minecraft.entity.mob.MobEntity
+import net.minecraft.entity.mob.PhantomEntity
 import net.minecraft.entity.mob.VexEntity
 import net.minecraft.entity.passive.SquidEntity
 import net.minecraft.registry.tag.FluidTags
@@ -60,7 +61,7 @@ class NeuralPath(mob: MobEntity, private val path: Path, private val target: Vec
     private const val TICKS_PER_NODE = 40
 
     fun navigator(mob: MobEntity): EntityNavigation? = when (mob) {
-      is GhastEntity, is VexEntity -> BirdNavigation(mob, mob.world)
+      is GhastEntity, is PhantomEntity, is VexEntity -> BirdNavigation(mob, mob.world)
       is SquidEntity -> SwimNavigation(mob, mob.world)
       else -> null
     }
@@ -86,6 +87,7 @@ class NeuralPath(mob: MobEntity, private val path: Path, private val target: Vec
       when (mob) {
         // Cancel any pending MOVE_TO order. Otherwise the old flight resumes after the last node.
         is GhastEntity, is VexEntity -> mob.moveControl.strafeTo(0f, 0f)
+        is PhantomEntity -> Unit // Its move control ignores MOVE_TO and steers toward a circling target.
         is SquidEntity -> mob.setSwimmingVector(0f, 0f, 0f)
         else -> return
       }
