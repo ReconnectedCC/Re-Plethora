@@ -1,6 +1,6 @@
 # Re-Plethora
 Re-Plethora is a fork of [Plethora-Fabric](https://github.com/SwitchCraftCC/Plethora-Fabric), following its inactive state since SwitchCraft has been closed.  
-This fork is maintained by the ReconnectedCC team, with the main goal of keeping compatibility with ComputerCraft as well as, in the far future, reinstatement of the original Plethora's features such as Neural Interfaces on Mobs and Computer Minecarts (perhaps one step further and we do Computer Boats!).
+This fork is maintained by the ReconnectedCC team, with the goal of keeping compatibility with ComputerCraft and restoring original Plethora features such as computer minecarts.
 
 Below follows Plethora-Fabric's README:
 
@@ -17,12 +17,43 @@ interacting with your environment. This includes:
 - Frickin' laser beam. It fires lasers.
 - Kinetic augment: allows remote access to your muscles, making them even stronger than before.
 
-If you've ever wanted to embed a computer in your skull then today is your lucky day. Plethora provides a neural
-interface which can be attached to your head, or some unsuspecting animal or monster. Right-clicking the entity with a
-neural controller allows you to interact with it. You can insert modules (which will be wrapped as peripherals) and
-manipulate them with the built-in computer. Building a cyborg army has never been so easy.
+## Using a neural interface on a mob
 
-You can also add a kinetic augment to the neural interface. This allows controlling the host entity in various ways.
+Right-click an adult mob with a **neural interface** to equip it. Its head slot must be empty. If the mob
+has a tame owner, only that player can equip it. The interface keeps the mob from despawning and drops
+with its contents when the mob dies under normal loot rules. If a different player later tames the mob,
+the interface drops and control ends.
+
+Right-click the mob with a **neural connector** to open its computer. Stay within eight blocks. Only the
+installer can program it, as the computer can act on their behalf. Switch to the module slots and insert a
+**kinetic augment**. Save the following as a program and run it on a horse with a clear path to the east.
+
+```lua
+local n = peripheral.wrap("back")
+n.disableAI()
+sleep(2)
+local ok, reason = n.walk(6, 0, 0)
+if ok then
+  repeat sleep(0.1) until not n.isWalking()
+end
+n.enableAI()
+if not ok then print(reason) end
+```
+
+You can close the screen after starting the program. The computer keeps running while the mob is loaded.
+
+`walk(x, y, z[, speed])` requests a path relative to the mob in world coordinates. The default limits are
+32 blocks per axis and a speed multiplier from 1 to 3. A successful call starts navigation. Use `isWalking()`
+to check whether the mob is still following a path. A path can end early if the way becomes blocked.
+
+Ghasts and vexes fly, and both kinds of squid swim. For example, `n.walk(4, 2, 0)` asks a ghast to fly
+four blocks east and two blocks up. Use `n.walk(4, -1, 0)` to send a squid east and down in a deep pool.
+If the mob cannot find a route to the destination, `walk` returns `false, "No path exists"`. Shulkers
+and Ender Dragons do not follow walking paths.
+
+`disableAI()` pauses the mob's normal AI goals while leaving navigation available. Mobs with special movement
+such as dragon flight can still act independently. Call `enableAI()` to restore normal behavior. Control also
+ends when the computer shuts down, the augment is removed or the mob unloads.
 
 ## Port status
 The port to Fabric is still ongoing. SwitchCraft's needs were prioritised in the port, but we eventually aim to support

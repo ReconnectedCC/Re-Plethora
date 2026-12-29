@@ -16,6 +16,7 @@ import net.minecraft.server.world.ServerWorld;
 import net.minecraft.text.Text;
 
 import javax.annotation.Nonnull;
+import javax.annotation.Nullable;
 
 import java.util.Objects;
 
@@ -38,7 +39,15 @@ public class NeuralComputerHandler {
     private NeuralComputerHandler() {
     }
 
-    public static NeuralComputer getServer(@Nonnull ItemStack stack, LivingEntity owner, @Nonnull SlotReference slot) {
+    // A creative copy may share the disk ID, but must never control the original host's live computer.
+    static void clearInstance(ItemStack stack) {
+        NbtComponent.set(DataComponentTypes.CUSTOM_DATA, stack, nbt -> {
+            nbt.remove(SESSION_ID);
+            nbt.remove(INSTANCE_ID);
+        });
+    }
+
+    public static NeuralComputer getServer(@Nonnull ItemStack stack, LivingEntity owner, @Nullable SlotReference slot) {
         NbtCompound nbt = stack.getOrDefault(DataComponentTypes.CUSTOM_DATA, NbtComponent.DEFAULT).copyNbt();
 
         final ServerComputerRegistry manager = ServerContext.get(Objects.requireNonNull(owner.getServer())).registry();
@@ -70,7 +79,7 @@ public class NeuralComputerHandler {
             stack.set(DataComponentTypes.CUSTOM_DATA, NbtComponent.of(nbt));
 
             neural.turnOn();
-            slot.inventory().markDirty();
+            if (slot != null) slot.inventory().markDirty();
         }
 
         return neural;

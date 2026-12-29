@@ -72,18 +72,16 @@ class NeuralInterfaceItem(settings: Settings?) : TrinketItem(settings), IMedia {
     if (newItem === this) stack.copy() else ItemStack.EMPTY
 
   override fun tick(stack: ItemStack, slot: SlotReference, entity: LivingEntity) {
-    onUpdate(stack, slot, entity, true)
+    onUpdate(stack, slot, entity)
   }
 
   companion object {
-    private fun onUpdate(stack: ItemStack, slot: SlotReference?, player: LivingEntity, forceActive: Boolean) {
-      if (!player.entityWorld.isClient) {
+    @JvmStatic
+    fun onUpdate(stack: ItemStack, slot: SlotReference?, host: LivingEntity) {
+      if (!host.entityWorld.isClient) {
         // Fetch computer
-        val neural = if (forceActive) {
-          NeuralComputerHandler.getServer(stack, player, slot!!).also { it.keepAlive() }
-        } else {
-          NeuralComputerHandler.tryGetServer(stack, player) ?: return
-        }
+        val neural = NeuralComputerHandler.getServer(stack, host, slot)
+        neural.keepAlive()
 
         var dirty = false
 
@@ -114,9 +112,9 @@ class NeuralInterfaceItem(settings: Settings?) : TrinketItem(settings), IMedia {
           dirty = true
         }
 
-        stack.set(DataComponentTypes.CUSTOM_DATA, NbtComponent.of(nbt))
+        if (dirty) stack.set(DataComponentTypes.CUSTOM_DATA, NbtComponent.of(nbt))
 
-        if (neural.update(player, stack, dirtyStatus.toInt())) {
+        if (neural.update(host, stack, dirtyStatus.toInt())) {
           dirty = true
         }
 

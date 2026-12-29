@@ -4,6 +4,7 @@ import io.sc3.plethora.api.method.IMethod
 import io.sc3.plethora.api.method.IMethodRegistry
 import io.sc3.plethora.integration.vanilla.method.EntityIntrospectionMethods
 import io.sc3.plethora.integration.vanilla.method.EntityKineticMethods
+import io.sc3.plethora.integration.vanilla.method.MobKineticMethods
 import io.sc3.plethora.integration.vanilla.method.RangedInventoryWrapperMethods
 import net.minecraft.util.Identifier
 
@@ -19,6 +20,10 @@ object VanillaMethodRegistration {
       method("kinetic:swing", EntityKineticMethods.SWING)
       method("kinetic:isSwinging", EntityKineticMethods.IS_SWINGING)
       method("kinetic:stopSwinging", EntityKineticMethods.STOP_SWINGING)
+      method("kinetic:disableAI", MobKineticMethods.DISABLE_AI)
+      method("kinetic:enableAI", MobKineticMethods.ENABLE_AI)
+      method("kinetic:walk", MobKineticMethods.WALK)
+      method("kinetic:isWalking", MobKineticMethods.IS_WALKING)
 
       method("introspection:consume", RangedInventoryWrapperMethods.CONSUME)
       method("introspection:drop", RangedInventoryWrapperMethods.DROP)

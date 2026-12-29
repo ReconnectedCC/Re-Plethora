@@ -6,17 +6,8 @@ import dan200.computercraft.api.peripheral.IPeripheral;
 import dan200.computercraft.impl.PocketUpgrades;
 import dev.emi.trinkets.api.SlotReference;
 import dev.emi.trinkets.api.TrinketsApi;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.item.ItemStack;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.registry.Registries;
-import net.minecraft.server.MinecraftServer;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.Pair;
-import net.minecraft.util.collection.DefaultedList;
-import org.jetbrains.annotations.Nullable;
 import io.sc3.plethora.api.EntityWorldLocation;
+import io.sc3.plethora.api.IPlayerOwnable;
 import io.sc3.plethora.api.IWorldLocation;
 import io.sc3.plethora.api.method.ContextKeys;
 import io.sc3.plethora.api.method.CostHelpers;
@@ -27,10 +18,24 @@ import io.sc3.plethora.api.module.IModuleContainer;
 import io.sc3.plethora.api.module.IModuleHandler;
 import io.sc3.plethora.api.reference.ConstantReference;
 import io.sc3.plethora.api.reference.IReference;
+import io.sc3.plethora.api.reference.Reference;
 import io.sc3.plethora.core.*;
 import io.sc3.plethora.gameplay.modules.ModuleItem;
 import io.sc3.plethora.gameplay.modules.ModulePeripheral;
+import io.sc3.plethora.gameplay.modules.kinetic.KineticMethods;
 import io.sc3.plethora.gameplay.registry.Registration;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.EquipmentSlot;
+import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.mob.MobEntity;
+import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NbtCompound;
+import net.minecraft.registry.Registries;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.util.Identifier;
+import net.minecraft.util.Pair;
+import net.minecraft.util.collection.DefaultedList;
+import org.jetbrains.annotations.Nullable;
 
 import javax.annotation.Nonnull;
 import java.util.*;
@@ -53,6 +58,10 @@ public class NeuralHelpers {
     }
 
     public static Optional<ItemStack> getStack(LivingEntity entity) {
+        if (entity instanceof MobEntity) {
+            ItemStack head = entity.getEquippedStack(EquipmentSlot.HEAD);
+            return head.isOf(Registration.ModItems.NEURAL_INTERFACE) ? Optional.of(head) : Optional.empty();
+        }
         var slotPair = getSlot(entity);
         return slotPair.map(Pair::getRight).filter(stack -> !stack.isEmpty());
     }
@@ -111,6 +120,12 @@ public class NeuralHelpers {
             @Nonnull
             @Override
             public IModuleContainer get() throws LuaException {
+                var host = computer.getEntity();
+                if (host == null || host.get() != owner) throw new LuaException("Neural interface host changed");
+                if (owner instanceof MobEntity mob && NeuralComputerHandler.tryGetServer(
+                    mob.getEquippedStack(EquipmentSlot.HEAD), mob) != computer) {
+                    throw new LuaException("Neural interface removed");
+                }
                 for (int i = 0; i < MODULE_SIZE; i++) {
                     ItemStack oldStack = stacks.get(i);
                     ItemStack newStack = inventory.get(PERIPHERAL_SIZE + i);
@@ -138,6 +153,12 @@ public class NeuralHelpers {
             .withModules(container, containerRef)
             .addContext(ContextKeys.ORIGIN, new EntityWorldLocation(owner))
             .addContext(ContextKeys.ORIGIN, owner, entity(owner));
+
+        if (owner instanceof MobEntity mob) {
+            var profile = MobNeuralInterface.getInstaller(mob.getEquippedStack(EquipmentSlot.HEAD));
+            IPlayerOwnable installer = new KineticMethods.MobOwner(profile);
+            builder.addContext(ContextKeys.ORIGIN, installer, Reference.id(installer));
+        }
 
         for (Pair<IModuleHandler, ItemStack> handler : moduleHandlers) {
             Identifier module = handler.getLeft().getModule();

@@ -86,6 +86,28 @@ public class KineticMethods {
         return new KineticMethodContext(ctx, entity, ownable);
     }
 
+    // Keep dig progress between swings without retaining a world in a global fake-player cache.
+    public static final class MobOwner implements IPlayerOwnable {
+        private final GameProfile profile;
+        private PlethoraFakePlayer player;
+
+        public MobOwner(@Nullable GameProfile profile) {
+            this.profile = profile;
+        }
+
+        @Override
+        public GameProfile getOwningProfile() {
+            return profile;
+        }
+
+        private PlethoraFakePlayer getPlayer(ServerWorld world, LivingEntity host) {
+            if (player == null || player.getEntityWorld() != world) {
+                player = new PlethoraFakePlayer(world, host, profile);
+            }
+            return player;
+        }
+    }
+
     public record KineticMethodPlayer(ServerWorld world, ServerPlayerEntity player, PlethoraFakePlayer fakePlayer) {}
     public static KineticMethodPlayer getPlayer(@Nonnull KineticMethodContext ctx) throws LuaException {
         LivingEntity entity = ctx.entity();
@@ -106,7 +128,9 @@ public class KineticMethods {
             if (ownable == null) throw new LuaException("Could not determine owner");
             GameProfile profile = ownable.getOwningProfile();
             if (profile == null) throw new LuaException("Could not determine owner profile");
-            player = fakePlayer = new PlethoraFakePlayer(world, entity, ownable.getOwningProfile());
+            player = fakePlayer = ownable instanceof MobOwner mob
+                ? mob.getPlayer(world, entity)
+                : new PlethoraFakePlayer(world, entity, profile);
         }
 
         return new KineticMethodPlayer(world, player, fakePlayer);

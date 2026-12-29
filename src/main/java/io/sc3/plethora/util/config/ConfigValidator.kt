@@ -13,6 +13,9 @@ object ConfigValidator {
     min("kinetic.launchCost", kinetic.launchCost)
     min("kinetic.launchYScale", kinetic.launchYScale)
     min("kinetic.launchElytraScale", kinetic.launchElytraScale)
+    min("kinetic.walkRange", kinetic.walkRange, 1.0)
+    min("kinetic.walkSpeed", kinetic.walkSpeed, 1.0)
+    min("kinetic.walkCost", kinetic.walkCost)
 
     min("scanner.radius", scanner.radius.toDouble())
     min("scanner.maxRadius", scanner.maxRadius.toDouble())
@@ -28,8 +31,8 @@ object ConfigValidator {
   }
 
   @Throws(ConfigValidationException::class)
-  fun min(name: String, value: Double) {
-    if (value < 0) throw ConfigValidationException(name)
+  fun min(name: String, value: Double, minimum: Double = 0.0) {
+    if (!value.isFinite() || value < minimum) throw ConfigValidationException(name)
   }
 
   class ConfigValidationException(option: String) : RuntimeException("Invalid value for $option")

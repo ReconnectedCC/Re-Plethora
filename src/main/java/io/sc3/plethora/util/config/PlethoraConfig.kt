@@ -67,6 +67,18 @@ class PlethoraConfig {
     @JvmField
     @Comment("The value to scale the velocity by when flying, helps limit how fast the player can go.")
     var launchElytraScale = 0.4
+
+    @JvmField
+    @Comment("The maximum relative distance in blocks on each axis for a mob walk command.")
+    var walkRange = 32.0
+
+    @JvmField
+    @Comment("The maximum speed multiplier for a mob walk command.")
+    var walkSpeed = 3.0
+
+    @JvmField
+    @Comment("Energy per block of straight-line distance, in addition to 5 per path node times speed.")
+    var walkCost = 0.0
   }
 
   @ConfigSerializable
