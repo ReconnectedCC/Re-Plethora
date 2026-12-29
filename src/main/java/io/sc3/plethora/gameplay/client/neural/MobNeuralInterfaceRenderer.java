@@ -19,6 +19,9 @@ import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.util.Identifier;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.Map;
+
+import static java.util.Map.entry;
 import static net.minecraft.client.render.entity.model.EntityModelPartNames.*;
 
 public final class MobNeuralInterfaceRenderer<T extends MobEntity, M extends EntityModel<T>> extends FeatureRenderer<T, M> {
@@ -53,60 +56,72 @@ public final class MobNeuralInterfaceRenderer<T extends MobEntity, M extends Ent
   // Offsets in model pixels, relative to the last pivot in the animated part hierarchy.
   private record Placement(ModelPart part, float x, float y, float z, String... path) {}
 
-  private static @Nullable Placement placementFor(EntityModel<?> model) {
-    return switch (model) {
-      case PiglinEntityModel<?> ignored -> new Placement(VISOR, 1, 0, 0);
-      case ModelWithHead ignored -> new Placement(VISOR, 0, 0, 0);
-      case HorseEntityModel<?> ignored -> new Placement(SIDE_MONOCLE, 3, -9.5f, 0.5f);
-      case ChickenEntityModel<?> ignored -> new Placement(MONOCLE, 1, -4, -2);
-      case CowEntityModel<?> ignored -> new Placement(VISOR, 0, 4, -2);
-      case PigEntityModel<?> ignored -> new Placement(VISOR, 0, 4, -4);
-      case SheepEntityModel<?> ignored -> new Placement(VISOR, -1, 2, -2);
-      case PolarBearEntityModel<?> ignored -> new Placement(VISOR, 0, 3.5f, 1);
-      case WolfEntityModel<?> ignored -> new Placement(VISOR, 0, 3, 2);
-      case OcelotEntityModel<?> ignored -> new Placement(MONOCLE, 1.5f, -0.5f, -3);
-      case FoxEntityModel<?> ignored -> new Placement(VISOR, 1, 4.5f, -1);
-      case PandaEntityModel<?> ignored -> new Placement(VISOR, 2.5f, 3, 0);
-      case TurtleEntityModel<?> ignored -> new Placement(VISOR, -1, 4, 1);
-      case GoatEntityModel<?> ignored -> new Placement(SIDE_MONOCLE, 2, -1, -1, NOSE);
-      case HoglinEntityModel<?> ignored -> new Placement(SIDE_MONOCLE, 7, -1, -11);
-      case TadpoleEntityModel<?> ignored -> new Placement(MONOCLE, 0, 0, 0, BODY);
+  private static final Map<Class<?>, Placement> PLACEMENTS = Map.ofEntries(
+    entry(PiglinEntityModel.class, new Placement(VISOR, 1, 0, 0)),
+    entry(ModelWithHead.class, new Placement(VISOR, 0, 0, 0)),
+    entry(HorseEntityModel.class, new Placement(SIDE_MONOCLE, 3, -9.5f, 0.5f)),
+    entry(ChickenEntityModel.class, new Placement(MONOCLE, 1, -4, -2)),
+    entry(CowEntityModel.class, new Placement(VISOR, 0, 4, -2)),
+    entry(PigEntityModel.class, new Placement(VISOR, 0, 4, -4)),
+    entry(SheepEntityModel.class, new Placement(VISOR, -1, 2, -2)),
+    entry(PolarBearEntityModel.class, new Placement(VISOR, 0, 3.5f, 1)),
+    entry(WolfEntityModel.class, new Placement(VISOR, 0, 3, 2)),
+    entry(OcelotEntityModel.class, new Placement(MONOCLE, 1.5f, -0.5f, -3)),
+    entry(FoxEntityModel.class, new Placement(VISOR, 1, 4.5f, -1)),
+    entry(PandaEntityModel.class, new Placement(VISOR, 2.5f, 3, 0)),
+    entry(TurtleEntityModel.class, new Placement(VISOR, -1, 4, 1)),
+    entry(GoatEntityModel.class, new Placement(SIDE_MONOCLE, 2, -1, -1, NOSE)),
+    entry(HoglinEntityModel.class, new Placement(SIDE_MONOCLE, 7, -1, -11)),
+    entry(TadpoleEntityModel.class, new Placement(MONOCLE, 0, 0, 0, BODY)),
 
-      case CreeperEntityModel<?> ignored -> new Placement(VISOR, 0, -1, 0, HEAD);
-      case IronGolemEntityModel<?> ignored -> new Placement(VISOR, 0, -2, -1.5f, HEAD);
-      case SnowGolemEntityModel<?> ignored -> new Placement(VISOR, 0, 0, 0, HEAD);
-      case BlazeEntityModel<?> ignored -> new Placement(VISOR, 0, 3, 0, HEAD);
-      case SpiderEntityModel<?> ignored -> new Placement(VISOR, 0, 2, -4, HEAD);
-      case CamelEntityModel<?> ignored -> new Placement(SIDE_MONOCLE, 3.5f, -19, -13, BODY, HEAD);
-      case RavagerEntityModel ignored -> new Placement(VISOR, 4, -5, -10, NECK, HEAD);
-      case SnifferEntityModel<?> ignored -> new Placement(SIDE_MONOCLE, 6.5f, -2, -8, BONE, BODY, HEAD);
-      case WardenEntityModel<?> ignored -> new Placement(VISOR, 4, -5, -1, BONE, BODY, HEAD);
-      case ArmadilloEntityModel ignored -> new Placement(SIDE_MONOCLE, 1.5f, 1, 0, BODY, HEAD, "head_cube");
-      case BreezeEntityModel<?> ignored -> new Placement(VISOR, 0, 0, 0, BODY, HEAD);
-      case BatEntityModel ignored -> new Placement(MONOCLE, 1.5f, 0, -3, HEAD);
-      case ParrotEntityModel ignored -> new Placement(SIDE_MONOCLE, 1, 0, 0, HEAD);
-      case AllayEntityModel ignored -> new Placement(MONOCLE, 1, -2, -2.5f, HEAD);
-      case VexEntityModel ignored -> new Placement(MONOCLE, 1, -2, -2.5f, HEAD);
-      case SlimeEntityModel<?> ignored -> new Placement(VISOR, 0, 23, 0);
-      case MagmaCubeEntityModel<?> ignored -> new Placement(VISOR, 0, 23, 0);
-      case SilverfishEntityModel<?> ignored -> new Placement(MONOCLE, 0, 1, -1, "segment0");
-      case EndermiteEntityModel<?> ignored -> new Placement(MONOCLE, 0, 1, -1, "segment0");
-      case GhastEntityModel<?> ignored -> new Placement(VISOR, 4, 4, -4, BODY);
-      case StriderEntityModel<?> ignored -> new Placement(VISOR, 4, 3, -4, BODY);
-      case PhantomEntityModel<?> ignored -> new Placement(MONOCLE, 1.5f, -0.5f, -5, BODY, HEAD);
-      case FrogEntityModel<?> ignored -> new Placement(MONOCLE, 2, -2, -7, BODY, HEAD);
-      case GuardianEntityModel ignored -> new Placement(MONOCLE, 0, 16, 0, HEAD, "eye");
-      case SquidEntityModel<?> ignored -> new Placement(VISOR, 2, 3, -2, BODY);
-      case DolphinEntityModel<?> ignored -> new Placement(VISOR, 0, 4, 1, BODY, HEAD);
-      case CodEntityModel<?> ignored -> new Placement(SIDE_MONOCLE, 1, 0, -1.5f, HEAD);
-      case SalmonEntityModel<?> ignored -> new Placement(SIDE_MONOCLE, 1, 0, -1.5f, HEAD);
-      case SmallTropicalFishEntityModel<?> ignored -> new Placement(SIDE_MONOCLE, 1, 0, -1.5f, BODY);
-      case LargeTropicalFishEntityModel<?> ignored -> new Placement(SIDE_MONOCLE, 1, 0, -1.5f, BODY);
-      case SmallPufferfishEntityModel<?> ignored -> new Placement(MONOCLE, 0, -1, -1.5f, BODY);
-      case MediumPufferfishEntityModel<?> ignored -> new Placement(MONOCLE, 1, -2.5f, -2.5f, BODY);
-      case LargePufferfishEntityModel<?> ignored -> new Placement(VISOR, 0, 0, 0, BODY);
-      case null, default -> null;
-    };
+    entry(CreeperEntityModel.class, new Placement(VISOR, 0, -1, 0, HEAD)),
+    entry(IronGolemEntityModel.class, new Placement(VISOR, 0, -2, -1.5f, HEAD)),
+    entry(SnowGolemEntityModel.class, new Placement(VISOR, 0, 0, 0, HEAD)),
+    entry(BlazeEntityModel.class, new Placement(VISOR, 0, 3, 0, HEAD)),
+    entry(SpiderEntityModel.class, new Placement(VISOR, 0, 2, -4, HEAD)),
+    entry(CamelEntityModel.class, new Placement(SIDE_MONOCLE, 3.5f, -19, -13, BODY, HEAD)),
+    entry(RavagerEntityModel.class, new Placement(VISOR, 4, -5, -10, NECK, HEAD)),
+    entry(SnifferEntityModel.class, new Placement(SIDE_MONOCLE, 6.5f, -2, -8, BONE, BODY, HEAD)),
+    entry(WardenEntityModel.class, new Placement(VISOR, 4, -5, -1, BONE, BODY, HEAD)),
+    entry(ArmadilloEntityModel.class, new Placement(SIDE_MONOCLE, 1.5f, 1, 0, BODY, HEAD, "head_cube")),
+    entry(BreezeEntityModel.class, new Placement(VISOR, 0, 0, 0, BODY, HEAD)),
+    entry(BatEntityModel.class, new Placement(MONOCLE, 1.5f, 0, -3, HEAD)),
+    entry(ParrotEntityModel.class, new Placement(SIDE_MONOCLE, 1, 0, 0, HEAD)),
+    entry(AllayEntityModel.class, new Placement(MONOCLE, 1, -2, -2.5f, HEAD)),
+    entry(VexEntityModel.class, new Placement(MONOCLE, 1, -2, -2.5f, HEAD)),
+    entry(SlimeEntityModel.class, new Placement(VISOR, 0, 23, 0)),
+    entry(MagmaCubeEntityModel.class, new Placement(VISOR, 0, 23, 0)),
+    entry(SilverfishEntityModel.class, new Placement(MONOCLE, 0, 1, -1, "segment0")),
+    entry(EndermiteEntityModel.class, new Placement(MONOCLE, 0, 1, -1, "segment0")),
+    entry(GhastEntityModel.class, new Placement(VISOR, 4, 4, -4, BODY)),
+    entry(StriderEntityModel.class, new Placement(VISOR, 4, 3, -4, BODY)),
+    entry(PhantomEntityModel.class, new Placement(MONOCLE, 1.5f, -0.5f, -5, BODY, HEAD)),
+    entry(FrogEntityModel.class, new Placement(MONOCLE, 2, -2, -7, BODY, HEAD)),
+    entry(GuardianEntityModel.class, new Placement(MONOCLE, 0, 16, 0, HEAD, "eye")),
+    entry(SquidEntityModel.class, new Placement(VISOR, 2, 3, -2, BODY)),
+    entry(DolphinEntityModel.class, new Placement(VISOR, 0, 4, 1, BODY, HEAD)),
+    entry(CodEntityModel.class, new Placement(SIDE_MONOCLE, 1, 0, -1.5f, HEAD)),
+    entry(SalmonEntityModel.class, new Placement(SIDE_MONOCLE, 1, 0, -1.5f, HEAD)),
+    entry(SmallTropicalFishEntityModel.class, new Placement(SIDE_MONOCLE, 1, 0, -1.5f, BODY)),
+    entry(LargeTropicalFishEntityModel.class, new Placement(SIDE_MONOCLE, 1, 0, -1.5f, BODY)),
+    entry(SmallPufferfishEntityModel.class, new Placement(MONOCLE, 0, -1, -1.5f, BODY)),
+    entry(MediumPufferfishEntityModel.class, new Placement(MONOCLE, 1, -2.5f, -2.5f, BODY)),
+    entry(LargePufferfishEntityModel.class, new Placement(VISOR, 0, 0, 0, BODY))
+  );
+
+  private static @Nullable Placement placementFor(@Nullable EntityModel<?> model) {
+    if (model == null) return null;
+
+    // Piglins implement ModelWithHead but need their own visor offset.
+    if (model instanceof ModelWithHead && !(model instanceof PiglinEntityModel<?>)) {
+      return PLACEMENTS.get(ModelWithHead.class);
+    }
+
+    for (Class<?> type = model.getClass(); type != null; type = type.getSuperclass()) {
+      Placement placement = PLACEMENTS.get(type);
+      if (placement != null) return placement;
+    }
+    return null;
   }
 
   @Override
