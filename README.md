@@ -14,6 +14,11 @@ interacting with your environment. This includes:
 - Frickin' laser beam. It fires lasers.
 - Kinetic augment: allows remote access to your muscles, making them even stronger than before.
 
+If you've ever wanted to embed a computer in your skull then today is your lucky day. Plethora provides a neural
+interface which can be attached to your head, or some unsuspecting animal or monster. Right-clicking the entity with a
+neural connector allows you to interact with it. You can insert modules (which will be wrapped as peripherals) and
+manipulate them with the built-in computer. Building a cyborg army has never been so easy.
+
 ## Using a neural interface on a mob
 
 Right-click an adult mob with a **neural interface** to equip it. Its head slot must be empty. If the mob
