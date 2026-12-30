@@ -155,12 +155,22 @@ class MobMovementTest : FabricGameTest {
   @GameTest(templateName = ARENA, tickLimit = LIMIT)
   fun ghastReleasesControl(context: TestContext) {
     val ghast = context.setupMob(EntityType.GHAST)
+    val control = ghast as MobKineticControl
+    val startX = ghast.x
+    // GameTest can finish the flight before Lua resumes. Pause the mob after it moves
+    // so the path stays active until enableAI() cancels it.
+    context.runAtEveryTick {
+      if (!ghast.isAiDisabled && control.hasNeuralPath() && ghast.x > startX) {
+        ghast.isAiDisabled = true
+        ghast.velocity = Vec3d.ZERO
+      }
+    }
     context.runProgram(ghast, """
       assert(n.walk(7, 0, 0))
-      assert(n.isWalking())
+      assert(n.isWalking(), "No flight")
       n.enableAI()
-      assert(not n.isWalking())
-    """) { it.x < 7.0 && !(ghast as MobKineticControl).hasNeuralPath() }
+      assert(not n.isWalking(), "Still flying")
+    """) { it.x > 0.0 && it.x < 7.0 && !control.hasNeuralPath() }
   }
 
   @GameTest(templateName = ARENA, tickLimit = LIMIT)
