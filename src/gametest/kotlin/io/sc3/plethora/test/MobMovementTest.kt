@@ -2,6 +2,8 @@ package io.sc3.plethora.test
 
 import dan200.computercraft.api.filesystem.MountConstants.WRITE_OPTIONS
 import dev.emi.trinkets.api.TrinketsApi
+import eu.pb4.common.protection.api.CommonProtection
+import eu.pb4.common.protection.api.ProtectionProvider
 import io.sc3.plethora.Plethora.config
 import io.sc3.plethora.gameplay.neural.MobNeuralInterface
 import io.sc3.plethora.gameplay.neural.NeuralComputerHandler
@@ -10,6 +12,7 @@ import io.sc3.plethora.gameplay.registry.Registration.ModItems.KINETIC_MODULE
 import io.sc3.plethora.gameplay.registry.Registration.ModItems.NEURAL_CONNECTOR
 import io.sc3.plethora.gameplay.registry.Registration.ModItems.NEURAL_INTERFACE
 import io.sc3.plethora.integration.vanilla.method.MobKineticControl
+import io.sc3.plethora.integration.vanilla.method.ShulkerTeleport
 import net.fabricmc.fabric.api.event.player.UseEntityCallback
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest
 import net.minecraft.block.Blocks
@@ -29,9 +32,14 @@ import net.minecraft.test.TestContext
 import net.minecraft.test.TestFunction
 import net.minecraft.util.ActionResult
 import net.minecraft.util.Hand.MAIN_HAND
+import net.minecraft.util.Identifier
 import net.minecraft.util.collection.DefaultedList
+import net.minecraft.util.math.BlockPos
+import net.minecraft.util.math.Box
+import net.minecraft.util.math.Direction
 import net.minecraft.util.math.Vec3d
 import net.minecraft.world.GameMode
+import net.minecraft.world.World
 import java.nio.channels.Channels
 
 private const val LIMIT = 1600
@@ -54,7 +62,7 @@ class MobMovementTest : FabricGameTest {
     EntityType.ILLUSIONER, EntityType.IRON_GOLEM, EntityType.LLAMA, EntityType.MAGMA_CUBE, EntityType.MOOSHROOM,
     EntityType.MULE, EntityType.OCELOT, EntityType.PANDA, EntityType.PARROT, EntityType.PHANTOM, EntityType.PIG,
     EntityType.PIGLIN, EntityType.PIGLIN_BRUTE, EntityType.PILLAGER, EntityType.POLAR_BEAR, EntityType.RABBIT,
-    EntityType.RAVAGER, EntityType.SHEEP, EntityType.SILVERFISH, EntityType.SKELETON,
+    EntityType.RAVAGER, EntityType.SHEEP, EntityType.SHULKER, EntityType.SILVERFISH, EntityType.SKELETON,
     EntityType.SKELETON_HORSE, EntityType.SLIME, EntityType.SNIFFER, EntityType.SNOW_GOLEM, EntityType.SPIDER,
     EntityType.STRAY, EntityType.STRIDER, EntityType.TRADER_LLAMA, EntityType.TURTLE, EntityType.VEX,
     EntityType.VILLAGER, EntityType.VINDICATOR, EntityType.WANDERING_TRADER, EntityType.WARDEN, EntityType.WITCH,
@@ -69,8 +77,10 @@ class MobMovementTest : FabricGameTest {
     val name = Registries.ENTITY_TYPE.getId(type).path
     TestFunction("movement-${index / 12}", "movement.$name", ARENA, LIMIT, 0L, true) { context ->
       val mob = context.setupMob(type)
-      // Vanilla paths can stop short or overshoot.
-      context.runProgram(mob, "assert(n.walk(5, 0, 0))") { it.x > 1.0 }
+      // Vanilla paths can stop short or overshoot. A teleport must be exact.
+      context.runProgram(mob, "assert(n.walk(5, 0, 0))") {
+        if (type == EntityType.SHULKER) it == Vec3d(5.0, 0.0, 0.0) else it.x > 1.0
+      }
     }
   }
 
@@ -91,7 +101,7 @@ class MobMovementTest : FabricGameTest {
 
   @CustomTestProvider
   fun deniedMobs(): Collection<TestFunction> = listOf(
-    EntityType.WITHER, EntityType.ENDER_DRAGON, EntityType.SHULKER
+    EntityType.WITHER, EntityType.ENDER_DRAGON
   ).map { type ->
     val name = Registries.ENTITY_TYPE.getId(type).path
     val template = if (type == EntityType.ENDER_DRAGON) FLIGHT else ARENA
@@ -150,6 +160,59 @@ class MobMovementTest : FabricGameTest {
     assertTrue(open == ActionResult.FAIL, "Connector interaction was not denied")
     assertTrue(NeuralComputerHandler.tryGetServer(mob.getEquippedStack(HEAD), mob) == null, "Computer booted")
     return original
+  }
+
+  @GameTest(templateName = ARENA, tickLimit = LIMIT)
+  fun shulkerAttachesToWall(context: TestContext) {
+    val shulker = context.setupMob(EntityType.SHULKER)
+    context.setBlockState(8, 3, 4, Blocks.STONE)
+    context.runProgram(shulker, """
+      assert(n.walk(4, 2, 0))
+      assert(not n.isWalking())
+    """) { it == Vec3d(4.0, 2.0, 0.0) && shulker.attachedFace == Direction.EAST }
+  }
+
+  @GameTest(templateName = ARENA, tickLimit = LIMIT)
+  fun shulkerRejectsUnsafeTargets(context: TestContext) {
+    val shulker = context.setupMob(EntityType.SHULKER)
+    context.setBlockState(8, 1, 4, Blocks.STONE)
+    context.setBlockState(5, 2, 4, Blocks.STONE)
+    context.spawnEntity(EntityType.COW, Vec3d(3.5, 1.0, 7.5)).isAiDisabled = true
+    context.runProgram(shulker, """
+      assert(not n.walk(5, 0, 0), "solid block")
+      assert(not n.walk(2, 0, 0), "blocked lid")
+      assert(not n.walk(0, 0, 3), "occupied")
+      assert(not n.walk(0, 4, 0), "unsupported")
+      assert(not n.walk(3.5, 0, 0), "fractional")
+      assert(not n.isWalking())
+    """) { it == Vec3d.ZERO }
+  }
+
+  @GameTest(templateName = ARENA)
+  fun shulkerRespectsClaims(context: TestContext) {
+    val shulker = context.setupMob(EntityType.SHULKER)
+    val player = context.createMockPlayer(GameMode.SURVIVAL)
+    val target = shulker.pos.add(5.0, 0.0, 0.0)
+    val base = BlockPos.ofFloored(target)
+    val id = Identifier.of("plethora-gametest", "shulker_claim")
+    var claimed = base
+    CommonProtection.register(id, object : ProtectionProvider {
+      override fun isProtected(world: World, pos: BlockPos) = world === context.world && pos == claimed
+      override fun isAreaProtected(world: World, area: Box) = world === context.world && area.intersects(Box(claimed))
+    })
+    try {
+      // The support, closed shell and open lid all need permission.
+      for (pos in listOf(base.down(), base, base.up())) {
+        claimed = pos
+        context.assertTrue(ShulkerTeleport.find(shulker, target, player) == null, "Ignored claim at $pos")
+      }
+      claimed = base.east()
+      context.assertTrue(ShulkerTeleport.find(shulker, target, player) != null, "Adjacent claim blocked teleport")
+    } finally {
+      CommonProtection.remove(id)
+      shulker.discard()
+    }
+    context.complete()
   }
 
   @GameTest(templateName = ARENA, tickLimit = LIMIT)

@@ -3,6 +3,7 @@ package io.sc3.plethora.gameplay.client.neural;
 import io.sc3.plethora.Plethora;
 import io.sc3.plethora.gameplay.registry.Registration.ModItems;
 import net.fabricmc.fabric.api.client.rendering.v1.LivingEntityFeatureRendererRegistrationCallback;
+import net.minecraft.client.model.Dilation;
 import net.minecraft.client.model.ModelData;
 import net.minecraft.client.model.ModelPart;
 import net.minecraft.client.model.ModelPartBuilder;
@@ -29,6 +30,17 @@ public final class MobNeuralInterfaceRenderer<T extends MobEntity, M extends Ent
   private static final ModelPart VISOR = new NeuralInterfaceModel().head;
   private static final ModelPart MONOCLE = monocle(0);
   private static final ModelPart SIDE_MONOCLE = monocle((float) -Math.PI / 2);
+  private static final Placement SHULKER_ANTENNA = new Placement(antenna(), 4, -16, 4);
+
+  private static ModelPart antenna() {
+    // Reuse the visor's metal and stretch its red indicator pixel over the tip.
+    return new ModelData().getRoot().addChild("antenna", ModelPartBuilder.create()
+      .uv(8, 0).cuboid(-2, -1, -2, 4, 1, 4, Dilation.NONE, 2, 2)
+      .uv(2, 0).cuboid(-1, -2, -1, 2, 1, 2)
+      .uv(24, 2).cuboid(-0.5f, -6, -0.5f, 1, 4, 1, Dilation.NONE, 2, 1)
+      .uv(16, 8).cuboid(-1, -8, -1, 2, 2, 2, Dilation.NONE, 8, 4),
+      ModelTransform.NONE).createPart(22, 9);
+  }
 
   private static ModelPart monocle(float yaw) {
     return new ModelData().getRoot().addChild("monocle",
@@ -94,6 +106,7 @@ public final class MobNeuralInterfaceRenderer<T extends MobEntity, M extends Ent
     entry(SilverfishEntityModel.class, new Placement(MONOCLE, 0, 1, -1, "segment0")),
     entry(EndermiteEntityModel.class, new Placement(MONOCLE, 0, 1, -1, "segment0")),
     entry(GhastEntityModel.class, new Placement(VISOR, 4, 4, -4, BODY)),
+    entry(ShulkerEntityModel.class, new Placement(MONOCLE, 1.5f, 3.5f, -3)),
     entry(StriderEntityModel.class, new Placement(VISOR, 4, 3, -4, BODY)),
     entry(PhantomEntityModel.class, new Placement(MONOCLE, 1.5f, -0.5f, -5, BODY, HEAD)),
     entry(FrogEntityModel.class, new Placement(MONOCLE, 2, -2, -7, BODY, HEAD)),
@@ -139,6 +152,10 @@ public final class MobNeuralInterfaceRenderer<T extends MobEntity, M extends Ent
     ModelPart head;
     if (model instanceof ModelWithHead headed) {
       head = headed.getHead();
+    } else if (model instanceof ShulkerEntityModel<?> shulker) {
+      // The lid turns independently of the head and stays visible when the shell closes.
+      renderPart(matrices, consumers, light, shulker.getLid(), SHULKER_ANTENNA);
+      head = shulker.getHead();
     } else if (model instanceof AnimalModel<?> animal) {
       var parts = animal.getHeadParts().iterator();
       if (!parts.hasNext()) return;
@@ -149,6 +166,11 @@ public final class MobNeuralInterfaceRenderer<T extends MobEntity, M extends Ent
       return;
     }
 
+    renderPart(matrices, consumers, light, head, placement);
+  }
+
+  private static void renderPart(MatrixStack matrices, VertexConsumerProvider consumers, int light,
+                                 ModelPart head, Placement placement) {
     matrices.push();
     try {
       head.rotate(matrices);

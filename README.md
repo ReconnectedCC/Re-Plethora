@@ -27,7 +27,7 @@ You can also add a kinetic augment to the neural interface. This allows controll
 ## Using a neural interface on a mob
 
 Right-click an adult mob with a **neural interface** to equip it. Its head slot must be empty. Only the owner
-can equip a tamed mob. Withers, Ender Dragons and Shulkers are blocked by default.
+can equip a tamed mob. Withers and Ender Dragons are blocked by default.
 
 Right-click the mob with a **neural connector** from within eight blocks and insert a **kinetic augment**.
 Only the player who installed the interface can program it. To move a horse six blocks east, give it a
@@ -44,6 +44,8 @@ end
 n.enableAI()
 if not ok then print(reason) end
 ```
+
+Shulkers wear an eye patch and a red-tipped antenna. Use `walk` with whole-block offsets to teleport them to a valid surface.
 
 ## Port status
 The port to Fabric is still ongoing. SwitchCraft's needs were prioritised in the port, but we eventually aim to support

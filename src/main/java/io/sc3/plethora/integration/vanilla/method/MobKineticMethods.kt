@@ -9,6 +9,7 @@ import io.sc3.plethora.api.method.FutureMethodResult
 import io.sc3.plethora.api.method.IUnbakedContext
 import io.sc3.plethora.api.module.IModuleContainer
 import io.sc3.plethora.api.module.SubtargetedModuleMethod
+import io.sc3.plethora.gameplay.modules.kinetic.KineticMethods
 import io.sc3.plethora.gameplay.neural.MobNeuralInterface
 import io.sc3.plethora.gameplay.registry.PlethoraModules.KINETIC_M
 import io.sc3.plethora.gameplay.registry.Registration.ModItems.NEURAL_INTERFACE
@@ -17,6 +18,7 @@ import net.minecraft.entity.boss.dragon.EnderDragonEntity
 import net.minecraft.entity.mob.MobEntity
 import net.minecraft.entity.mob.ShulkerEntity
 import net.minecraft.item.ItemStack
+import kotlin.math.ceil
 import kotlin.math.sqrt
 
 interface MobKineticControl {
@@ -62,7 +64,7 @@ object MobKineticMethods {
   val WALK = SubtargetedModuleMethod.of(
     "walk", KINETIC_M, MobEntity::class.java,
     "function(x:number, y:number, z:number, [speed:number]):boolean, string|nil -- " +
-      "Walk to a position relative to the mob, at the given speed multiplier (default 1).",
+      "Walk relative to the mob at the given speed multiplier (default 1). Shulkers teleport by whole blocks.",
     ::walk
   )
 
@@ -74,11 +76,10 @@ object MobKineticMethods {
     val z = args.assertDoubleBetween(2, -range, range, "Z coordinate out of bounds (%s)")
     val speed = assertDoubleBetween(args.optFiniteDouble(3, 1.0), 1.0, kinetic.walkSpeed, "Speed out of bounds (%s)")
 
-    val cost = sqrt(x * x + y * y + z * z) * kinetic.walkCost
-    return unbaked.costHandler.await(cost) {
+    val distance = sqrt(x * x + y * y + z * z)
+    return unbaked.costHandler.await(distance * kinetic.walkCost) {
       val mob = unbaked.mob()
-      // Dragons use flight phases and shulkers teleport. Neither follows navigation paths.
-      if (mob is EnderDragonEntity || mob is ShulkerEntity) {
+      if (mob is EnderDragonEntity) {
         return@await FutureMethodResult.failure("This mob does not follow paths")
       }
       // A passenger's navigation may actually belong to its mount.
@@ -87,6 +88,21 @@ object MobKineticMethods {
       }
 
       val target = mob.pos.add(x, y, z)
+      if (mob is ShulkerEntity) {
+        if (x % 1 != 0.0 || y % 1 != 0.0 || z % 1 != 0.0) {
+          return@await FutureMethodResult.failure("Shulkers require whole-block offsets")
+        }
+        val player = KineticMethods.getPlayer(KineticMethods.getContext(unbaked)).player
+        val teleport = ShulkerTeleport.find(mob, target, player)
+          ?: return@await FutureMethodResult.failure("No valid attachment at destination")
+        // There are no path nodes, so charge per block of direct travel.
+        if (!unbaked.costHandler.consume(ceil(distance).coerceAtLeast(1.0) * PATH_NODE_COST * speed)) {
+          return@await FutureMethodResult.failure("Insufficient energy")
+        }
+        teleport.teleport()
+        return@await FutureMethodResult.result(true)
+      }
+
       val navigator = NeuralPath.navigator(mob)
       val path = if (navigator != null) {
         NeuralPath.findPath(mob, navigator, target)

@@ -154,8 +154,7 @@ class PlethoraConfig {
     @Comment("Entity IDs that cannot wear neural interfaces. Existing interfaces drop when the mob loads.")
     var mobDenylist = mutableSetOf(
       "minecraft:wither",
-      "minecraft:ender_dragon",
-      "minecraft:shulker"
+      "minecraft:ender_dragon"
     )
 
     @JvmField
