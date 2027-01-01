@@ -23,6 +23,8 @@ object VanillaMethodRegistration {
       method("kinetic:disableAI", MobKineticMethods.DISABLE_AI)
       method("kinetic:enableAI", MobKineticMethods.ENABLE_AI)
       method("kinetic:walk", MobKineticMethods.WALK)
+      method("kinetic:teleport", MobKineticMethods.SHULKER_TELEPORT)
+      method("kinetic:teleport", MobKineticMethods.ENDERMAN_TELEPORT)
       method("kinetic:isWalking", MobKineticMethods.IS_WALKING)
 
       method("introspection:consume", RangedInventoryWrapperMethods.CONSUME)

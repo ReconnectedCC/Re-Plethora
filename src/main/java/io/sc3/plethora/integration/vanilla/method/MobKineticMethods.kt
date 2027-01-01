@@ -15,9 +15,11 @@ import io.sc3.plethora.gameplay.registry.PlethoraModules.KINETIC_M
 import io.sc3.plethora.gameplay.registry.Registration.ModItems.NEURAL_INTERFACE
 import net.minecraft.entity.EquipmentSlot.HEAD
 import net.minecraft.entity.boss.dragon.EnderDragonEntity
+import net.minecraft.entity.mob.EndermanEntity
 import net.minecraft.entity.mob.MobEntity
 import net.minecraft.entity.mob.ShulkerEntity
 import net.minecraft.item.ItemStack
+import net.minecraft.util.math.Vec3d
 import kotlin.math.ceil
 import kotlin.math.sqrt
 
@@ -34,7 +36,7 @@ object MobKineticMethods {
     "disableAI", KINETIC_M, MobEntity::class.java,
     "function() -- Suspend the mob's own AI, allowing walk and look to control it."
   ) { unbaked, _ ->
-    val mob = unbaked.mob()
+    val mob = unbaked.mob<MobEntity>()
     (mob as MobKineticControl).setNeuralController(mob.getEquippedStack(HEAD))
     FutureMethodResult.empty()
   }
@@ -43,7 +45,7 @@ object MobKineticMethods {
     "enableAI", KINETIC_M, MobEntity::class.java,
     "function() -- Restore the mob's own AI."
   ) { unbaked, _ ->
-    release(unbaked.mob())
+    release(unbaked.mob<MobEntity>())
     FutureMethodResult.empty()
   }
 
@@ -56,7 +58,7 @@ object MobKineticMethods {
     "isWalking", KINETIC_M, MobEntity::class.java,
     "function():boolean -- Whether the mob is currently following a path."
   ) { unbaked, _ ->
-    val mob = unbaked.mob()
+    val mob = unbaked.mob<MobEntity>()
     val following = (mob as MobKineticControl).hasNeuralPath() || !mob.navigation.isIdle
     FutureMethodResult.result(!mob.hasVehicle() && following)
   }
@@ -68,6 +70,66 @@ object MobKineticMethods {
     ::walk
   )
 
+  val SHULKER_TELEPORT = SubtargetedModuleMethod.of(
+    "teleport", KINETIC_M, ShulkerEntity::class.java,
+    "function(x:integer, y:integer, z:integer):boolean, string|nil -- Teleport relative to the shulker.",
+    ::shulkerTeleport
+  )
+
+  val ENDERMAN_TELEPORT = SubtargetedModuleMethod.of(
+    "teleport", KINETIC_M, EndermanEntity::class.java,
+    "function(x:number, y:number, z:number):boolean, string|nil -- Teleport relative to the enderman.",
+    ::endermanTeleport
+  )
+
+  private fun endermanTeleport(unbaked: IUnbakedContext<IModuleContainer>, args: IArguments): FutureMethodResult {
+    val range = config.kinetic.walkRange
+    val x = args.assertDoubleBetween(0, -range, range, "X coordinate out of bounds (%s)")
+    val y = args.assertDoubleBetween(1, -range, range, "Y coordinate out of bounds (%s)")
+    val z = args.assertDoubleBetween(2, -range, range, "Z coordinate out of bounds (%s)")
+    val distance = Vec3d(x, y, z).length()
+
+    return unbaked.costHandler.await(distance * config.kinetic.walkCost) {
+      val mob = unbaked.mob<EndermanEntity>()
+      if (mob.isAiDisabled || mob.hasVehicle() || mob.controllingPassenger != null) {
+        return@await FutureMethodResult.failure("Cannot move this mob")
+      }
+      if (!unbaked.costHandler.consume(ceil(distance).coerceAtLeast(1.0) * PATH_NODE_COST)) {
+        return@await FutureMethodResult.failure("Insufficient energy")
+      }
+      val moved = mob.teleport(mob.x + x, mob.y + y, mob.z + z, true)
+      if (moved) FutureMethodResult.result(true)
+      else FutureMethodResult.failure("Cannot teleport there")
+    }
+  }
+
+  private fun shulkerTeleport(unbaked: IUnbakedContext<IModuleContainer>, args: IArguments): FutureMethodResult {
+    val kinetic = config.kinetic
+    val range = kinetic.walkRange.toInt()
+    val x = args.getInt(0)
+    val y = args.getInt(1)
+    val z = args.getInt(2)
+    if (listOf(x, y, z).any { it !in -range..range }) throw LuaException("Offset out of bounds")
+    val distance = Vec3d(x.toDouble(), y.toDouble(), z.toDouble()).length()
+
+    return unbaked.costHandler.await(distance * kinetic.walkCost) {
+      val mob = unbaked.mob<ShulkerEntity>()
+      if (mob.isAiDisabled || mob.hasVehicle() || mob.controllingPassenger != null) {
+        return@await FutureMethodResult.failure("Cannot move this mob")
+      }
+
+      val target = mob.pos.add(x.toDouble(), y.toDouble(), z.toDouble())
+      val player = KineticMethods.getPlayer(KineticMethods.getContext(unbaked)).player
+      val teleport = ShulkerTeleport.find(mob, target, player)
+        ?: return@await FutureMethodResult.failure("No valid attachment at destination")
+      if (!unbaked.costHandler.consume(ceil(distance).coerceAtLeast(1.0) * PATH_NODE_COST)) {
+        return@await FutureMethodResult.failure("Insufficient energy")
+      }
+      teleport.teleport()
+      FutureMethodResult.result(true)
+    }
+  }
+
   private fun walk(unbaked: IUnbakedContext<IModuleContainer>, args: IArguments): FutureMethodResult {
     val kinetic = config.kinetic
     val range = kinetic.walkRange
@@ -75,34 +137,17 @@ object MobKineticMethods {
     val y = args.assertDoubleBetween(1, -range, range, "Y coordinate out of bounds (%s)")
     val z = args.assertDoubleBetween(2, -range, range, "Z coordinate out of bounds (%s)")
     val speed = assertDoubleBetween(args.optFiniteDouble(3, 1.0), 1.0, kinetic.walkSpeed, "Speed out of bounds (%s)")
-
+    val mob = unbaked.mob<MobEntity>()
+    if (mob is EnderDragonEntity || mob is ShulkerEntity) {
+      return FutureMethodResult.failure("This mob does not follow paths")
+    }
+    // A passenger's navigation may actually belong to its mount.
+    if (mob.isAiDisabled || mob.hasVehicle() || mob.controllingPassenger != null) {
+      return FutureMethodResult.failure("Cannot move this mob")
+    }
     val distance = sqrt(x * x + y * y + z * z)
     return unbaked.costHandler.await(distance * kinetic.walkCost) {
-      val mob = unbaked.mob()
-      if (mob is EnderDragonEntity) {
-        return@await FutureMethodResult.failure("This mob does not follow paths")
-      }
-      // A passenger's navigation may actually belong to its mount.
-      if (mob.isAiDisabled || mob.hasVehicle() || mob.controllingPassenger != null) {
-        return@await FutureMethodResult.failure("Cannot move this mob")
-      }
-
       val target = mob.pos.add(x, y, z)
-      if (mob is ShulkerEntity) {
-        if (x % 1 != 0.0 || y % 1 != 0.0 || z % 1 != 0.0) {
-          return@await FutureMethodResult.failure("Shulkers require whole-block offsets")
-        }
-        val player = KineticMethods.getPlayer(KineticMethods.getContext(unbaked)).player
-        val teleport = ShulkerTeleport.find(mob, target, player)
-          ?: return@await FutureMethodResult.failure("No valid attachment at destination")
-        // There are no path nodes, so charge per block of direct travel.
-        if (!unbaked.costHandler.consume(ceil(distance).coerceAtLeast(1.0) * PATH_NODE_COST * speed)) {
-          return@await FutureMethodResult.failure("Insufficient energy")
-        }
-        teleport.teleport()
-        return@await FutureMethodResult.result(true)
-      }
-
       val navigator = NeuralPath.navigator(mob)
       val path = if (navigator != null) {
         NeuralPath.findPath(mob, navigator, target)
@@ -124,8 +169,8 @@ object MobKineticMethods {
     }
   }
 
-  private fun IUnbakedContext<IModuleContainer>.mob(): MobEntity {
-    val mob = bake().getContext(ORIGIN, MobEntity::class.java)
+  private inline fun <reified T : MobEntity> IUnbakedContext<IModuleContainer>.mob(): T {
+    val mob = bake().getContext(ORIGIN, T::class.java)
     if (mob == null || !mob.getEquippedStack(HEAD).isOf(NEURAL_INTERFACE)) {
       throw LuaException("No neural interface attached to a mob")
     }

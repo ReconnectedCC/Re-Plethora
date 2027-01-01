@@ -9,7 +9,6 @@ import io.sc3.plethora.gameplay.neural.NeuralHelpers.INV_SIZE
 import io.sc3.plethora.gameplay.registry.Registration.ModScreens.NEURAL_INTERFACE_HANDLER_TYPE
 import io.sc3.plethora.util.Vec2i
 import net.minecraft.entity.LivingEntity
-import net.minecraft.entity.mob.MobEntity
 import net.minecraft.entity.player.PlayerEntity
 import net.minecraft.entity.player.PlayerInventory
 import net.minecraft.inventory.Inventory
@@ -122,10 +121,7 @@ class NeuralInterfaceScreenHandler private constructor(
     fun of(syncId: Int, playerInv: PlayerInventory, parent: LivingEntity, stack: ItemStack, computer: ServerComputer) =
       NeuralInterfaceScreenHandler(
         syncId, playerInv, NeuralInterfaceInventory(stack),
-        { player ->
-          player.isAlive && parent.isAlive && NeuralHelpers.getStack(parent).orElse(null) === stack &&
-            (parent === player || (parent is MobEntity && MobNeuralInterface.canAccess(player, parent, stack)))
-        },
+        { it.isAlive && parent.isAlive && NeuralHelpers.getStack(parent).filter { worn -> worn === stack }.isPresent },
         computer, null
       )
 

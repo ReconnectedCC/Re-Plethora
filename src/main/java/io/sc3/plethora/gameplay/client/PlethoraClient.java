@@ -24,11 +24,11 @@ import io.sc3.plethora.gameplay.registry.Registration.ModScreens;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.fabricmc.fabric.api.client.rendering.v1.BlockEntityRendererRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.minecraft.client.gui.screen.ingame.HandledScreens;
+import net.minecraft.client.render.block.entity.BlockEntityRendererFactories;
 
 import static io.sc3.library.networking.ScLibraryPacketKt.registerClientReceiver;
 import static io.sc3.plethora.Plethora.log;
@@ -41,8 +41,8 @@ public class PlethoraClient implements ClientModInitializer {
 
         // Renderers
         EntityRendererRegistry.register(Registration.LASER_ENTITY, LaserRenderer::new);
-        BlockEntityRendererRegistry.register(ModBlockEntities.MANIPULATOR_MARK_1, ctx -> new ManipulatorRenderer());
-        BlockEntityRendererRegistry.register(ModBlockEntities.MANIPULATOR_MARK_2, ctx -> new ManipulatorRenderer());
+        BlockEntityRendererFactories.register(ModBlockEntities.MANIPULATOR_MARK_1, ctx -> new ManipulatorRenderer());
+        BlockEntityRendererFactories.register(ModBlockEntities.MANIPULATOR_MARK_2, ctx -> new ManipulatorRenderer());
         TrinketRendererRegistry.registerRenderer(Registration.ModItems.NEURAL_INTERFACE, new NeuralInterfaceTrinketRenderer());
         MobNeuralInterfaceRenderer.register();
         FabricComputerCraftAPIClient.registerTurtleUpgradeModeller(Registration.ModTurtleUpgradeTypes.MODULE, TurtleUpgradeModuleRenderer.INSTANCE);

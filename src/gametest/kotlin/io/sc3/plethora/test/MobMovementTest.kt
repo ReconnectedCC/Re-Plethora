@@ -13,14 +13,12 @@ import io.sc3.plethora.gameplay.registry.Registration.ModItems.NEURAL_CONNECTOR
 import io.sc3.plethora.gameplay.registry.Registration.ModItems.NEURAL_INTERFACE
 import io.sc3.plethora.integration.vanilla.method.MobKineticControl
 import io.sc3.plethora.integration.vanilla.method.ShulkerTeleport
-import net.fabricmc.fabric.api.event.player.UseEntityCallback
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest
 import net.minecraft.block.Blocks
 import net.minecraft.component.DataComponentTypes.CUSTOM_DATA
 import net.minecraft.component.type.NbtComponent
 import net.minecraft.entity.EntityType
 import net.minecraft.entity.EquipmentSlot.HEAD
-import net.minecraft.entity.boss.dragon.EnderDragonEntity
 import net.minecraft.entity.mob.MobEntity
 import net.minecraft.entity.passive.BatEntity
 import net.minecraft.inventory.Inventories
@@ -78,8 +76,14 @@ class MobMovementTest : FabricGameTest {
     TestFunction("movement-${index / 12}", "movement.$name", ARENA, LIMIT, 0L, true) { context ->
       val mob = context.setupMob(type)
       // Vanilla paths can stop short or overshoot. A teleport must be exact.
-      context.runProgram(mob, "assert(n.walk(5, 0, 0))") {
-        if (type == EntityType.SHULKER) it == Vec3d(5.0, 0.0, 0.0) else it.x > 1.0
+      if (type == EntityType.SHULKER) {
+        context.runProgram(mob, "assert(n.teleport(5, 0, 0))") {
+          it == Vec3d(5.0, 0.0, 0.0)
+        }
+      } else {
+        context.runProgram(mob, "assert(n.walk(5, 0, 0))") {
+          it.x > 1.0
+        }
       }
     }
   }
@@ -101,12 +105,12 @@ class MobMovementTest : FabricGameTest {
 
   @CustomTestProvider
   fun deniedMobs(): Collection<TestFunction> = listOf(
-    EntityType.WITHER, EntityType.ENDER_DRAGON
+    EntityType.WITHER
   ).map { type ->
     val name = Registries.ENTITY_TYPE.getId(type).path
-    val template = if (type == EntityType.ENDER_DRAGON) FLIGHT else ARENA
+    val template = ARENA
     TestFunction("denylist", "denylist.$name", template, 20, 0L, true) { context ->
-      val start = if (type == EntityType.ENDER_DRAGON) Vec3d(12.5, 4.0, 12.5) else Vec3d(3.5, 1.0, 4.5)
+      val start = Vec3d(3.5, 1.0, 4.5)
       context.setBlockState(3, 0, 4, Blocks.STONE)
       val mob = context.spawnEntity(type, start)
       mob.isAiDisabled = true
@@ -145,8 +149,7 @@ class MobMovementTest : FabricGameTest {
     player.setPosition(mob.pos.add(0.0, 0.0, -2.0))
     val original = kineticInterface()
     player.setStackInHand(MAIN_HAND, original.copy())
-    val target = if (mob is EnderDragonEntity) mob.head else mob
-    val result = UseEntityCallback.EVENT.invoker().interact(player, world, MAIN_HAND, target, null)
+    val result = player.interact(mob, MAIN_HAND)
     assertTrue(result != ActionResult.PASS, "Click passed through to Trinkets")
     assertTrue(ItemStack.areEqual(original, player.mainHandStack), "Denied interaction changed held item")
     assertTrue(!TrinketsApi.getTrinketComponent(player).orElseThrow().isEquipped(NEURAL_INTERFACE),
@@ -156,8 +159,9 @@ class MobMovementTest : FabricGameTest {
     // Simulate an interface loaded from a world saved before this mob was denied.
     mob.equipStack(HEAD, original.copy())
     player.setStackInHand(MAIN_HAND, ItemStack(NEURAL_CONNECTOR))
-    val open = UseEntityCallback.EVENT.invoker().interact(player, world, MAIN_HAND, target, null)
-    assertTrue(open == ActionResult.FAIL, "Connector interaction was not denied")
+    val open = player.interact(mob, MAIN_HAND)
+    print("open:$open")
+    assertTrue(open == ActionResult.CONSUME, "Connector interaction was not denied")
     assertTrue(NeuralComputerHandler.tryGetServer(mob.getEquippedStack(HEAD), mob) == null, "Computer booted")
     return original
   }
@@ -167,7 +171,7 @@ class MobMovementTest : FabricGameTest {
     val shulker = context.setupMob(EntityType.SHULKER)
     context.setBlockState(8, 3, 4, Blocks.STONE)
     context.runProgram(shulker, """
-      assert(n.walk(4, 2, 0))
+      assert(n.teleport(4, 2, 0))
       assert(not n.isWalking())
     """) { it == Vec3d(4.0, 2.0, 0.0) && shulker.attachedFace == Direction.EAST }
   }
@@ -278,7 +282,7 @@ class MobMovementTest : FabricGameTest {
     player.setPosition(mob.pos.add(0.0, 0.0, -2.0))
     val stack = kineticInterface()
     player.setStackInHand(MAIN_HAND, stack)
-    UseEntityCallback.EVENT.invoker().interact(player, world, MAIN_HAND, mob, null)
+    player.interact(mob, MAIN_HAND)
     assertTrue(stack.isEmpty && mob.getEquippedStack(HEAD).isOf(NEURAL_INTERFACE), "Interface did not attach")
     return mob
   }

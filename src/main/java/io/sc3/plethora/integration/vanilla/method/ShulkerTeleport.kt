@@ -13,7 +13,7 @@ import net.minecraft.util.shape.VoxelShapes
 import net.minecraft.world.event.GameEvent
 import kotlin.math.ceil
 
-class ShulkerTeleport private constructor(
+class ShulkerTeleport private constructor (
   private val mob: ShulkerEntity,
   private val target: Vec3d,
   private val face: Direction
