@@ -14,7 +14,10 @@ import io.sc3.plethora.gameplay.neural.MobNeuralInterface
 import io.sc3.plethora.gameplay.registry.PlethoraModules.KINETIC_M
 import io.sc3.plethora.gameplay.registry.Registration.ModItems.NEURAL_INTERFACE
 import net.minecraft.entity.EquipmentSlot.HEAD
+import net.minecraft.entity.ai.RangedAttackMob
 import net.minecraft.entity.boss.dragon.EnderDragonEntity
+import net.minecraft.entity.decoration.ArmorStandEntity
+import net.minecraft.entity.mob.CreeperEntity
 import net.minecraft.entity.mob.EndermanEntity
 import net.minecraft.entity.mob.MobEntity
 import net.minecraft.entity.mob.ShulkerEntity
@@ -70,6 +73,13 @@ object MobKineticMethods {
     ::walk
   )
 
+  val SHOOT = SubtargetedModuleMethod.of(
+    "shoot", KINETIC_M, RangedAttackMob::class.java,
+    "function(x:integer, y:integer, z:integer):boolean, string|nil -- Teleport relative to the shulker.",
+    ::shoot
+  )
+
+
   val SHULKER_TELEPORT = SubtargetedModuleMethod.of(
     "teleport", KINETIC_M, ShulkerEntity::class.java,
     "function(x:integer, y:integer, z:integer):boolean, string|nil -- Teleport relative to the shulker.",
@@ -81,6 +91,41 @@ object MobKineticMethods {
     "function(x:number, y:number, z:number):boolean, string|nil -- Teleport relative to the enderman.",
     ::endermanTeleport
   )
+
+  val CREEPER_IGNITE = SubtargetedModuleMethod.of(
+    "ignite", KINETIC_M, CreeperEntity::class.java,
+    "function() -- Ignite this creeper."
+  ) { unbaked, _ ->
+    val mob = unbaked.mob<CreeperEntity>()
+    mob.ignite()
+    FutureMethodResult.empty()
+  }
+
+  private fun shoot(unbaked: IUnbakedContext<IModuleContainer>, args: IArguments): FutureMethodResult {
+    val mob = unbaked.mob<MobEntity>()
+    val yaw = mob.headYaw
+    val pitch = mob.pitch
+    val direction = Vec3d.fromPolar(pitch, yaw)
+    val aim = mob.eyePos.add(direction.multiply(10.0))
+    val power = assertDoubleBetween(args.optFiniteDouble(2, 1.0), 0.0, 1.0, "Power out of bounds (%s)").toFloat()
+
+    if (mob !is RangedAttackMob) return FutureMethodResult.failure("Mob does not feature a ranged attack")
+    return unbaked.costHandler.await(power * config.kinetic.rangedCost) {
+      val dummy = ArmorStandEntity(mob.world, aim.x, aim.y, aim.z)
+      dummy.setPosition(aim.x, aim.y - dummy.height / 3.0, aim.z)
+
+      mob.yaw = yaw
+      mob.pitch = pitch
+      mob.setHeadYaw(yaw)
+      mob.setBodyYaw(yaw)
+      if (!unbaked.costHandler.consume(config.kinetic.rangedCost * power)) {
+        return@await FutureMethodResult.failure("Insufficient energy")
+      }
+      (mob as RangedAttackMob).shootAt(dummy, 1.0f)
+      dummy.discard()
+      FutureMethodResult.result(true)
+    }
+  }
 
   private fun endermanTeleport(unbaked: IUnbakedContext<IModuleContainer>, args: IArguments): FutureMethodResult {
     val range = config.kinetic.walkRange

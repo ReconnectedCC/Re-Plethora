@@ -26,6 +26,8 @@ object VanillaMethodRegistration {
       method("kinetic:teleport", MobKineticMethods.SHULKER_TELEPORT)
       method("kinetic:teleport", MobKineticMethods.ENDERMAN_TELEPORT)
       method("kinetic:isWalking", MobKineticMethods.IS_WALKING)
+      method("kinetic:ignite", MobKineticMethods.CREEPER_IGNITE)
+      method("kinetic:shoot", MobKineticMethods.SHOOT)
 
       method("introspection:consume", RangedInventoryWrapperMethods.CONSUME)
       method("introspection:drop", RangedInventoryWrapperMethods.DROP)

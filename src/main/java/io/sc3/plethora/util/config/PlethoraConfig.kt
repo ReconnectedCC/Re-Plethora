@@ -79,6 +79,10 @@ class PlethoraConfig {
     @JvmField
     @Comment("Energy per block of straight-line distance, in addition to 5 per path node times speed.")
     var walkCost = 0.0
+
+    @JvmField
+    @Comment("The maximum cost of executing a mob's ranged account")
+    var rangedCost = 10.0
   }
 
   @ConfigSerializable
