@@ -295,7 +295,7 @@ modrinth {
   versionName.set(modVersion)
   versionType.set("release")
   uploadFile.set(tasks.remapJar as Any)
-  changelog.set("Release notes can be found on the [GitHub repository](https://github.com/SwitchCraftCC/Plethora-Fabric/commits/$minecraftVersion).")
+  changelog.set("Release notes can be found on the [GitHub repository](https://github.com/ReconnectedCC/Re-Plethora/commits/$minecraftVersion).")
   gameVersions.add(minecraftVersion)
   loaders.add("fabric")
 
@@ -322,7 +322,7 @@ val publishCurseForge = tasks.register<TaskPublishCurseForge>("publishCurseForge
   val mainFile = upload("248425", tasks.remapJar.get().archiveFile)
   dependsOn(tasks.remapJar)
   mainFile.releaseType = "release"
-  mainFile.changelog = "Release notes can be found on the [GitHub repository](https://github.com/SwitchCraftCC/Plethora-Fabric/commits/$minecraftVersion)."
+  mainFile.changelog = "Release notes can be found on the [GitHub repository](https://github.com/ReconnectedCC/Re-Plethora/commits/$minecraftVersion)."
   mainFile.changelogType = "markdown"
   mainFile.addGameVersion(minecraftVersion)
   mainFile.addRequirement("fabric-api")

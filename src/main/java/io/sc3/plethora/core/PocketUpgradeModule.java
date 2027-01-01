@@ -5,6 +5,7 @@ import dan200.computercraft.api.lua.LuaException;
 import dan200.computercraft.api.peripheral.IPeripheral;
 import dan200.computercraft.api.pocket.IPocketAccess;
 import dan200.computercraft.api.pocket.IPocketUpgrade;
+import dan200.computercraft.api.upgrades.UpgradeHandle;
 import net.minecraft.entity.Entity;
 import dan200.computercraft.api.upgrades.UpgradeType;
 import net.minecraft.component.ComponentChanges;
@@ -40,6 +41,7 @@ import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 
 /**
  * Wraps a module item as a pocket upgrade.
@@ -192,7 +194,14 @@ public class PocketUpgradeModule implements IPocketUpgrade {
 			location = new EntityWorldLocation(entity);
 			this.access = access;
 			container = new SingletonModuleContainer(handler.getModule());
-			NbtComponent customData = access.getUpgradeData().get(DataComponentTypes.CUSTOM_DATA).orElse(null);
+      UpgradeHandle<IPocketUpgrade> upgradeHandle = access.getUpgradeHandle();
+      NbtComponent customData = null;
+      if (upgradeHandle != null) {
+        Optional<? extends NbtComponent> change = upgradeHandle.getData().get(DataComponentTypes.CUSTOM_DATA);
+        if (change != null && change.isPresent()) {
+          customData = change.orElse(null);
+        }
+      }
 			data = customData == null ? new NbtCompound() : customData.copyNbt();
 		}
 
@@ -234,7 +243,8 @@ public class PocketUpgradeModule implements IPocketUpgrade {
 			} else {
 				builder.add(DataComponentTypes.CUSTOM_DATA, NbtComponent.of(data));
 			}
-			access.setUpgradeData(builder.build());
+      var upgradeHandle = access.getUpgradeHandle();
+      if (upgradeHandle != null) upgradeHandle.setData(builder.build());
 		}
 
 		@Override
