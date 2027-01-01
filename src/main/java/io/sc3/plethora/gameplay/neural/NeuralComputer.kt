@@ -10,11 +10,13 @@ import io.sc3.plethora.core.executor.TaskRunner
 import io.sc3.plethora.gameplay.neural.NeuralComputerHandler.HEIGHT
 import io.sc3.plethora.gameplay.neural.NeuralComputerHandler.WIDTH
 import io.sc3.plethora.gameplay.neural.NeuralHelpers.INV_SIZE
+import io.sc3.plethora.gameplay.registry.Registration.ModItems.KINETIC_MODULE
+import io.sc3.plethora.integration.vanilla.method.MobKineticMethods
 import io.sc3.plethora.util.Helpers
-import net.minecraft.component.ComponentMap
 import net.minecraft.component.DataComponentTypes
 import net.minecraft.component.type.NbtComponent
 import net.minecraft.entity.LivingEntity
+import net.minecraft.entity.mob.MobEntity
 import net.minecraft.inventory.Inventories
 import net.minecraft.item.ItemStack
 import net.minecraft.nbt.NbtCompound
@@ -75,13 +77,18 @@ class NeuralComputer(
     }
 
     setPosition(owner.entityWorld as ServerWorld,owner.blockPos)
+    if (owner is MobEntity && !isOn) MobKineticMethods.release(owner)
 
     // Sync changed slots
     if (dirty != 0) {
       stacks.clear()
       val nbt = neuralStack.get(DataComponentTypes.CUSTOM_DATA)?.copyNbt() ?: NbtCompound()
       Inventories.readNbt(nbt, stacks, (owner.entityWorld as ServerWorld).registryManager)
-      moduleHash = Helpers.hashStacks(stacks.subList(NeuralHelpers.PERIPHERAL_SIZE, INV_SIZE))
+      val modules = stacks.subList(NeuralHelpers.PERIPHERAL_SIZE, INV_SIZE)
+      moduleHash = Helpers.hashStacks(modules)
+      if (owner is MobEntity && modules.none { it.isOf(KINETIC_MODULE) }) {
+        MobKineticMethods.release(owner)
+      }
     }
 
     // Update peripherals

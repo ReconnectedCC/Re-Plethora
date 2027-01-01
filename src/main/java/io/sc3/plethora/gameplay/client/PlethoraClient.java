@@ -8,6 +8,7 @@ import io.sc3.plethora.gameplay.client.block.ManipulatorOutlineRenderer;
 import io.sc3.plethora.gameplay.client.block.ManipulatorRenderer;
 import io.sc3.plethora.gameplay.client.entity.LaserRenderer;
 import io.sc3.plethora.gameplay.client.gui.NeuralInterfaceScreen;
+import io.sc3.plethora.gameplay.client.neural.MobNeuralInterfaceRenderer;
 import io.sc3.plethora.gameplay.client.neural.NeuralInterfaceTrinketRenderer;
 import io.sc3.plethora.gameplay.modules.glasses.canvas.CanvasHandler;
 import io.sc3.plethora.gameplay.modules.glasses.networking.CanvasAddPacket;
@@ -43,6 +44,7 @@ public class PlethoraClient implements ClientModInitializer {
         BlockEntityRendererRegistry.register(ModBlockEntities.MANIPULATOR_MARK_1, ctx -> new ManipulatorRenderer());
         BlockEntityRendererRegistry.register(ModBlockEntities.MANIPULATOR_MARK_2, ctx -> new ManipulatorRenderer());
         TrinketRendererRegistry.registerRenderer(Registration.ModItems.NEURAL_INTERFACE, new NeuralInterfaceTrinketRenderer());
+        MobNeuralInterfaceRenderer.register();
         FabricComputerCraftAPIClient.registerTurtleUpgradeModeller(Registration.ModTurtleUpgradeTypes.MODULE, TurtleUpgradeModuleRenderer.INSTANCE);
         FabricComputerCraftAPIClient.registerTurtleUpgradeModeller(Registration.ModTurtleUpgradeTypes.KINETIC_AUGMENT, TurtleUpgradeModuleRenderer.INSTANCE::getModel);
 

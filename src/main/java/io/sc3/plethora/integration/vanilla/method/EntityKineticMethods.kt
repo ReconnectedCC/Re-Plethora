@@ -8,6 +8,7 @@ import io.sc3.plethora.api.method.IUnbakedContext
 import io.sc3.plethora.api.module.IModuleContainer
 import io.sc3.plethora.api.module.SubtargetedModuleMethod
 import io.sc3.plethora.gameplay.modules.kinetic.KineticMethods
+import io.sc3.plethora.gameplay.modules.kinetic.KineticMethods.KineticMethodPlayer
 import io.sc3.plethora.gameplay.registry.PlethoraModules.KINETIC_M
 import io.sc3.plethora.integration.PlayerInteractionHelpers
 import io.sc3.plethora.mixin.ServerPlayerInteractionManagerAccessor
@@ -17,7 +18,13 @@ import io.sc3.plethora.util.PlayerHelpers
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents
 import net.minecraft.block.Blocks
 import net.minecraft.block.FluidBlock
+import net.minecraft.entity.EquipmentSlot
 import net.minecraft.entity.LivingEntity
+import net.minecraft.entity.attribute.EntityAttributeInstance
+import net.minecraft.entity.attribute.EntityAttributeModifier
+import net.minecraft.item.BlockItem
+import net.minecraft.item.ItemPlacementContext
+import net.minecraft.item.ItemStack
 import net.minecraft.network.packet.c2s.play.PlayerActionC2SPacket
 import net.minecraft.network.packet.s2c.play.BlockBreakingProgressS2CPacket
 import net.minecraft.network.packet.s2c.play.PositionFlag
@@ -68,20 +75,31 @@ object EntityKineticMethods {
     ::use
   )
   private fun use(unbaked: IUnbakedContext<IModuleContainer>, args: IArguments): FutureMethodResult {
-    val ctx = KineticMethods.getContext(unbaked)
-    val playerCtx = KineticMethods.getPlayer(ctx)
-    val player = playerCtx.player
-    val fakePlayer = playerCtx.fakePlayer
-
     val duration = args.optInt(0, 0)
     val hand = args.optHand(1)
 
-    return try {
-      val hit = PlayerHelpers.raycast(player)
+    return withPlayer(unbaked) { actor, host ->
+      val player = actor.player
+      val hit = PlayerHelpers.raycast(host)
+      if (actor.fakePlayer != null && !canUse(player, hit, hand)) {
+        return@withPlayer FutureMethodResult.failure("No permission to interact here")
+      }
       PlayerInteractionHelpers.use(player, hit, hand, duration)
-    } finally {
-      player.clearActiveItem()
-      fakePlayer?.updateCooldown()
+    }
+  }
+
+  private fun canUse(player: ServerPlayerEntity, hit: HitResult, hand: Hand): Boolean {
+    val world = player.world
+    val profile = player.gameProfile
+    if (hit is EntityHitResult) return CommonProtection.canInteractEntity(world, hit.entity, profile, player)
+    if (hit !is BlockHitResult || hit.type != HitResult.Type.BLOCK) return true
+    // PlayerInteractionHelpers checks the clicked block. Also check where the held block would go.
+    val stack = player.getStackInHand(hand)
+    if (stack.item !is BlockItem) return true
+    // PlayerInteractionHelpers.use may retry the click from the opposite side.
+    return listOf(hit, hit.withSide(hit.side.opposite)).all {
+      val pos = ItemPlacementContext(player, hand, stack, it).blockPos
+      world.canPlayerModifyAt(player, pos) && CommonProtection.canPlaceBlock(world, pos, profile, player)
     }
   }
 
@@ -89,14 +107,11 @@ object EntityKineticMethods {
     "swing", KINETIC_M, LivingEntity::class.java,
     "function():boolean, string|nil -- Left click with the item in the main hand. Returns the action taken."
   ) { unbaked, _ -> swing(unbaked) }
-  private fun swing(unbaked: IUnbakedContext<IModuleContainer>): FutureMethodResult {
-    val ctx = KineticMethods.getContext(unbaked)
-    val playerCtx = KineticMethods.getPlayer(ctx)
-    val player = playerCtx.player
-    val fakePlayer = playerCtx.fakePlayer
-
-    return try {
-      val baseHit = PlayerHelpers.raycast(player)
+  private fun swing(unbaked: IUnbakedContext<IModuleContainer>): FutureMethodResult =
+    withPlayer(unbaked) { actor, host ->
+      val player = actor.player
+      val fakePlayer = actor.fakePlayer
+      val baseHit = PlayerHelpers.raycast(host)
       when (baseHit.type) {
         HitResult.Type.ENTITY -> {
           val hit = baseHit as EntityHitResult
@@ -105,25 +120,68 @@ object EntityKineticMethods {
         }
         HitResult.Type.BLOCK -> {
           val hit = baseHit as BlockHitResult
-          if (fakePlayer != null) {
+          if (!player.world.canPlayerModifyAt(player, hit.blockPos) ||
+            !CommonProtection.canBreakBlock(player.world, hit.blockPos, player.gameProfile, player)) {
+            FutureMethodResult.failure("No permission to break here")
+          } else if (fakePlayer != null) {
             val result = fakePlayer.dig(hit.blockPos, hit.side)
             FutureMethodResult.result(result.left, result.right)
           } else {
-            if(player.world.canPlayerModifyAt(player, baseHit.blockPos) && CommonProtection.canBreakBlock(player.world,baseHit.blockPos,player.gameProfile,player )){
-              startDigging(player, hit)
-              FutureMethodResult.result(true, "Block")
-            }else {
-              FutureMethodResult.result(false, "No permission to break here")
-            }
+            startDigging(player, hit)
+            FutureMethodResult.result(true, "Block")
           }
         }
         else -> {
           FutureMethodResult.result(false, "Nothing to do here")
         }
       }
+    }
+
+  private fun withPlayer(
+    unbaked: IUnbakedContext<IModuleContainer>,
+    action: (KineticMethodPlayer, LivingEntity) -> FutureMethodResult
+  ): FutureMethodResult {
+    val ctx = KineticMethods.getContext(unbaked)
+    val host = ctx.entity
+    val actor = KineticMethods.getPlayer(ctx)
+    val fake = actor.fakePlayer ?: return try {
+      action(actor, host)
     } finally {
-      player.clearActiveItem()
-      fakePlayer?.updateCooldown()
+      actor.player.clearActiveItem()
+    }
+
+    // PlethoraFakePlayer has zero eye height. Borrow only the held items, never the NI.
+    fake.updatePositionAndAngles(host.x, host.eyeY, host.z, host.headYaw, host.pitch)
+    fake.setHeadYaw(host.headYaw)
+    fake.isSneaking = host.isSneaking
+    val modifiers = mutableListOf<Pair<EntityAttributeInstance, EntityAttributeModifier>>()
+    for (hand in Hand.entries) fake.setStackInHand(hand, host.getStackInHand(hand))
+    return try {
+      // Keep the original modifiers for cleanup even if the action breaks or replaces the held item.
+      fake.mainHandStack.applyAttributeModifiers(EquipmentSlot.MAINHAND) { attribute, modifier ->
+        val instance = fake.getAttributeInstance(attribute) ?: return@applyAttributeModifiers
+        if (!instance.hasModifier(modifier.id)) {
+          instance.addTemporaryModifier(modifier)
+          modifiers.add(instance to modifier)
+        }
+      }
+      val result = action(actor, host)
+      // A timed use must re-check the interface and current hands before releasing the item.
+      if (result.isFinal) result else FutureMethodResult.awaiting(result.resolver) {
+        withPlayer(unbaked) { current, _ ->
+          if (current.fakePlayer !== fake) FutureMethodResult.failure("Mob changed") else result.callback.call()
+        }
+      }
+    } finally {
+      fake.clearActiveItem()
+      for ((instance, modifier) in modifiers) instance.removeModifier(modifier)
+      for (hand in Hand.entries) {
+        val stack = fake.getStackInHand(hand)
+        if (host.getStackInHand(hand) !== stack) host.setStackInHand(hand, stack)
+        fake.setStackInHand(hand, ItemStack.EMPTY)
+      }
+      fake.inventory.dropAll()
+      fake.updateCooldown()
     }
   }
 

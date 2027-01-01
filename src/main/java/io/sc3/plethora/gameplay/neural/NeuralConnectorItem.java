@@ -2,15 +2,17 @@ package io.sc3.plethora.gameplay.neural;
 
 import dan200.computercraft.shared.computer.core.ServerComputer;
 import dev.emi.trinkets.api.SlotReference;
+import io.sc3.plethora.gameplay.BaseItem;
+import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.Hand;
 import net.minecraft.util.Pair;
 import net.minecraft.util.TypedActionResult;
 import net.minecraft.world.World;
-import io.sc3.plethora.gameplay.BaseItem;
 
 import javax.annotation.Nonnull;
+import javax.annotation.Nullable;
 import java.util.Optional;
 
 public class NeuralConnectorItem extends BaseItem {
@@ -28,19 +30,19 @@ public class NeuralConnectorItem extends BaseItem {
         Pair<SlotReference, ItemStack> slotPair = optNeuralSlotPair.get();
 
         if (!world.isClient) {
-            ServerComputer computer = NeuralComputerHandler.getServer(slotPair.getRight(), player, slotPair.getLeft());
-            computer.turnOn();
-
-            // We prevent the neural connector from opening when they're already using an interface. This
-            // prevents the GUI becoming unusable when one gets in a right-click loop due to a broken program.
-            if (!(player.currentScreenHandler instanceof NeuralInterfaceScreenHandler)) {
-                player.openHandledScreen(new NeuralInterfaceScreenFactory(player, slotPair.getRight(), computer));
-            }
+            open(player, player, slotPair.getRight(), slotPair.getLeft());
         }
 
         return TypedActionResult.success(stack);
     }
 
-    // TODO: itemInteractionForEntity
-    // TODO: onEntityInteract
+    static void open(PlayerEntity player, LivingEntity host, ItemStack stack, @Nullable SlotReference slot) {
+        ServerComputer computer = NeuralComputerHandler.getServer(stack, host, slot);
+        computer.turnOn();
+
+        // A right-click loop in a program must not keep reopening the interface.
+        if (!(player.currentScreenHandler instanceof NeuralInterfaceScreenHandler)) {
+            player.openHandledScreen(new NeuralInterfaceScreenFactory(host, stack, computer));
+        }
+    }
 }
