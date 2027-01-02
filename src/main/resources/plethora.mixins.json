@@ -4,6 +4,7 @@
   "package": "io.sc3.plethora.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
+    "BucketableMixin",
     "ClientConnectionAccessor",
     "EntityAccessor",
     "EntityMixin",
@@ -16,6 +17,7 @@
     "ServerPlayNetworkHandlerAdapter",
     "ServerWorldMixin",
     "SimpleInventoryAccessor",
+    "TadpoleEntityMixin",
     "TntBlockInvoker",
     "computercraft.AbstractComputerBlockEntityAccessor"
   ],
@@ -24,6 +26,7 @@
     "client.HeadFeatureRendererMixin",
     "client.InGameHudMixin",
     "client.KeyboardMixin",
+    "client.LlamaEntityModelAccessor",
     "client.PlayerEntityRendererMixin",
     "client.WorldRendererMixin"
   ],

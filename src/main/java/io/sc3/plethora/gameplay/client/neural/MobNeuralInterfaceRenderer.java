@@ -2,6 +2,7 @@ package io.sc3.plethora.gameplay.client.neural;
 
 import io.sc3.plethora.Plethora;
 import io.sc3.plethora.gameplay.registry.Registration.ModItems;
+import io.sc3.plethora.mixin.client.LlamaEntityModelAccessor;
 import net.fabricmc.fabric.api.client.rendering.v1.LivingEntityFeatureRendererRegistrationCallback;
 import net.minecraft.client.model.Dilation;
 import net.minecraft.client.model.ModelData;
@@ -68,7 +69,7 @@ public final class MobNeuralInterfaceRenderer<T extends MobEntity, M extends Ent
   // Offsets in model pixels, relative to the last pivot in the animated part hierarchy.
   private record Placement(ModelPart part, float x, float y, float z, String... path) {}
 
-  private static final Map<Class<?>, Placement> PLACEMENTS = Map.ofEntries(
+  private static final Map<Class<?>, Placement> PLACEMENTS = Map.<Class<?>, Placement>ofEntries(
     entry(PiglinEntityModel.class, new Placement(VISOR, 1, 0, 0)),
     entry(ModelWithHead.class, new Placement(VISOR, 0, 0, 0)),
     entry(HorseEntityModel.class, new Placement(SIDE_MONOCLE, 3, -9.5f, 0.5f)),
@@ -119,7 +120,11 @@ public final class MobNeuralInterfaceRenderer<T extends MobEntity, M extends Ent
     entry(LargeTropicalFishEntityModel.class, new Placement(SIDE_MONOCLE, 1, 0, -1.5f, BODY)),
     entry(SmallPufferfishEntityModel.class, new Placement(MONOCLE, 0, -1, -1.5f, BODY)),
     entry(MediumPufferfishEntityModel.class, new Placement(MONOCLE, 1, -2.5f, -2.5f, BODY)),
-    entry(LargePufferfishEntityModel.class, new Placement(VISOR, 0, 0, 0, BODY))
+    entry(LargePufferfishEntityModel.class, new Placement(VISOR, 0, 0, 0, BODY)),
+    entry(AxolotlEntityModel.class, new Placement(MONOCLE, 2.5f, -1, -5, HEAD)),
+    entry(BeeEntityModel.class, new Placement(VISOR, 0, 3.5f, -1, BODY)),
+    entry(LlamaEntityModel.class, new Placement(SIDE_MONOCLE, 4, -13, -4)),
+    entry(RabbitEntityModel.class, new Placement(MONOCLE, 1, -1, -4, HEAD))
   );
 
   private static @Nullable Placement placementFor(@Nullable EntityModel<?> model) {
@@ -150,20 +155,24 @@ public final class MobNeuralInterfaceRenderer<T extends MobEntity, M extends Ent
     if (placement == null) return;
 
     ModelPart head;
-    if (model instanceof ModelWithHead headed) {
-      head = headed.getHead();
-    } else if (model instanceof ShulkerEntityModel<?> shulker) {
-      // The lid turns independently of the head and stays visible when the shell closes.
-      renderPart(matrices, consumers, light, shulker.getLid(), SHULKER_ANTENNA);
-      head = shulker.getHead();
-    } else if (model instanceof AnimalModel<?> animal) {
-      var parts = animal.getHeadParts().iterator();
-      if (!parts.hasNext()) return;
-      head = parts.next();
-    } else if (model instanceof SinglePartEntityModel<?> single) {
-      head = single.getPart();
-    } else {
-      return;
+    switch (model) {
+      case ModelWithHead headed -> head = headed.getHead();
+      case LlamaEntityModel<?> llama -> head = ((LlamaEntityModelAccessor) llama).plethora$getHead();
+      case ShulkerEntityModel<?> shulker -> {
+        // The lid turns independently of the head and stays visible when the shell closes.
+        renderPart(matrices, consumers, light, shulker.getLid(), SHULKER_ANTENNA);
+        head = shulker.getHead();
+      }
+      case AnimalModel<?> animal -> {
+        var parts = animal.getHeadParts().iterator();
+        if (!parts.hasNext()) parts = animal.getBodyParts().iterator();
+        if (!parts.hasNext()) return;
+        head = parts.next();
+      }
+      case SinglePartEntityModel<?> single -> head = single.getPart();
+      case null, default -> {
+        return;
+      }
     }
 
     renderPart(matrices, consumers, light, head, placement);

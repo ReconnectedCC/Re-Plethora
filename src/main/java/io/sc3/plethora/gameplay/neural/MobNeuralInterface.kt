@@ -42,6 +42,7 @@ object MobNeuralInterface {
   }
   @JvmStatic
   fun canAccess(player: PlayerEntity, mob: MobEntity, head: ItemStack): Boolean {
+    if (player.hasPermissionLevel(4)) return true
     if (isDenied(mob)) return false
     if (!player.isAlive || player.isSpectator || player.world !== mob.world) return false
     if (mob.boundingBox.squaredMagnitude(player.eyePos) > 64.0) return false
